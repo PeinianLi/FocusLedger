@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import os
+import runpy
 import shutil
 import sqlite3
 import subprocess
@@ -170,8 +171,6 @@ class PerRequestMetadataTests(McpFixture):
     def test_tools_list_serves_exactly_the_read_tools(self) -> None:
         result = self.ok(request("tools/list"))
         names = [tool["name"] for tool in result["tools"]]
-        expected = [t.name for t in analyst.TOOLS if t.name not in analyst.WRITE_TOOLS]
-        self.assertEqual(names, expected)
         self.assertEqual(len(names), 8)
         self.assertEqual(set(names), set(TOOL_ARGUMENTS))
         for tool in result["tools"]:
@@ -181,6 +180,14 @@ class PerRequestMetadataTests(McpFixture):
         self.assertEqual(result["resultType"], "complete")
         self.assertIn("ttlMs", result)
         self.assertEqual(result["cacheScope"], "public")
+
+    def test_future_private_read_tools_are_not_published_at_startup(self) -> None:
+        private = analyst.Tool("private_lookup", "Local only", {}, lambda *_: {})
+        with mock.patch.object(analyst, "TOOLS", (*analyst.TOOLS, private)), \
+                mock.patch.dict(analyst.TOOLS_BY_NAME, {private.name: private}):
+            fresh = runpy.run_path(mcp.__file__)
+        self.assertEqual(fresh["tool_definitions"](), mcp.tool_definitions())
+        self.assertNotIn(private.name, fresh["_READ_TOOLS_BY_NAME"])
 
     def test_tool_call_returns_the_same_figures_as_text_and_structure(self) -> None:
         result = self.call("list_days")

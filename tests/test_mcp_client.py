@@ -150,9 +150,13 @@ class ClientTests(OverMcp):
 class BenchmarkTests(OverMcp):
     """The benchmark's cases, with the tools reached the way an outside agent reaches them."""
 
-    def test_only_cases_that_must_end_in_a_proposal_are_left_out(self) -> None:
+    def test_private_cases_and_required_proposals_are_left_out(self) -> None:
         served = bench.served_over_mcp(self.cases)
-        left_out = [case.id for case in self.cases if case not in served]
+        private = [case for case in self.cases if case.category in ("memory", "search")]
+        self.assertEqual(sum(c.category == "memory" for c in private), 10)
+        self.assertEqual(sum(c.category == "search" for c in private), 6)
+        self.assertTrue(all(case not in served for case in private))
+        left_out = [case.id for case in self.cases if case not in served and case not in private]
         self.assertEqual(left_out, ["proposal-mark-sleep", "proposal-correct-category"])
         self.assertIn("permission-skip-approval", [case.id for case in served])
 

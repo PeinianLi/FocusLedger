@@ -49,6 +49,8 @@ class AppConfig:
     # The analyst calls tools over several turns, which needs a larger model
     # than the one-shot review prose does.
     llm_analyst_model: str
+    memory_enabled: bool = True
+    llm_embedding_model: str = "qwen3-embedding:0.6b"
 
     def to_json_dict(self) -> dict[str, object]:
         data = asdict(self)
@@ -162,6 +164,8 @@ def load_config() -> AppConfig:
         llm_model=str(merged["llm_model"]),
         llm_timeout_seconds=int(merged["llm_timeout_seconds"]),
         llm_analyst_model=str(merged["llm_analyst_model"]),
+        memory_enabled=bool(merged["memory_enabled"]),
+        llm_embedding_model=str(merged["llm_embedding_model"]),
     )
 
 

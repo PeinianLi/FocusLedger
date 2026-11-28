@@ -18,7 +18,7 @@ about tracked time. Three rules shape it:
 
 Both protocol eras are served: per-request metadata (2026-07-28) and the
 ``initialize`` handshake of the revisions before it, which many clients still
-use. Only the standard library is involved, like the rest of FocusLedger.
+use.
 """
 
 from __future__ import annotations
@@ -98,9 +98,9 @@ _INSTRUCTIONS_WITHHELD = (
     f'appear together as "{analyst.OTHER_SITE}".'
 )
 
-READ_TOOLS: tuple[analyst.Tool, ...] = tuple(
-    tool for tool in analyst.TOOLS if tool.name not in analyst.WRITE_TOOLS
-)
+_PUBLIC_TOOLS = ("list_days", "day_summary", "range_summary", "compare_ranges",
+                 "app_usage", "timeline", "hourly_profile", "deliverables")
+READ_TOOLS: tuple[analyst.Tool, ...] = tuple(analyst.TOOLS_BY_NAME[name] for name in _PUBLIC_TOOLS)
 _READ_TOOLS_BY_NAME = {tool.name: tool for tool in READ_TOOLS}
 
 

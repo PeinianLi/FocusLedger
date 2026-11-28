@@ -27,7 +27,7 @@ from urllib.parse import parse_qs, urlparse
 from focusledger.agent.heartbeat import heartbeat_stale_after, latest_heartbeat
 from focusledger.config import AppConfig
 from focusledger.db.connection import connect
-from focusledger.services import analyst, changes
+from focusledger.services import analyst, changes, conversations, memory
 from focusledger.services import llm as llm_service
 from focusledger.services.attention import AttentionPolicy
 from focusledger.services.report import build_report_data
@@ -96,13 +96,20 @@ class AnalystJobs:
         self._running: str | None = None
 
     def start(self, question: str, model: str | None, think: bool | None,
-              history: list[dict[str, str]] | None = None) -> dict[str, object]:
+              history: list[dict[str, str]] | None = None,
+              conversation_id: str | None = None) -> dict[str, object]:
         with self._lock:
             if self._running:
                 raise AnalystBusy(self._running)
+            with closing(connect(self._config.database_path)) as conn:
+                if conversation_id is None:
+                    conversation_id = conversations.start(conn, "page", history=history)
+                else:
+                    conversations.recent_turns(conn, conversation_id, 0)
             job_id = uuid.uuid4().hex[:12]
             self._jobs[job_id] = {
                 "id": job_id,
+                "conversation_id": conversation_id,
                 "status": "running",
                 "question": question,
                 "model": model or analyst.analyst_model(self._config),
@@ -116,10 +123,11 @@ class AnalystJobs:
                     self._proposals.pop(str(state["id"]), None)
                 del self._jobs[old]
             self._running = job_id
+        snapshot = self.get(job_id)
         threading.Thread(
-            target=self._run, args=(job_id, question, model, think, history or []), daemon=True
+            target=self._run, args=(job_id, question, model, think, conversation_id), daemon=True
         ).start()
-        return self.get(job_id)  # type: ignore[return-value]
+        return snapshot  # type: ignore[return-value]
 
     def get(self, job_id: str) -> dict[str, object] | None:
         with self._lock:
@@ -192,12 +200,12 @@ class AnalystJobs:
             })
 
     def _run(self, job_id: str, question: str, model: str | None, think: bool | None,
-             history: list[dict[str, str]]) -> None:
+             conversation_id: str) -> None:
         update: dict[str, object]
         try:
             with closing(connect(self._config.database_path)) as conn:
                 result = analyst.analyze(
-                    conn, self._config, question, model=model, think=think, history=history,
+                    conn, self._config, question, model=model, think=think, conversation_id=conversation_id,
                     on_tool_call=lambda call: self._record(job_id, call),
                     on_thinking=lambda thought: self._record_thinking(job_id, thought),
                     on_proposal=lambda proposal: self._record_proposal(job_id, proposal),
@@ -211,6 +219,8 @@ class AnalystJobs:
                 "rounds": result.rounds,
                 "corrections": result.corrections,
                 "ungrounded_numbers": result.ungrounded_numbers,
+                "memory_changes": result.memory_changes,
+                "memory_notices": result.memory_notices,
             }
         except llm_service.LlmUnavailable as exc:
             update = {"status": "error", "error": str(exc)}
@@ -244,8 +254,12 @@ class ReportRequestHandler(BaseHTTPRequestHandler):
                 self._serve_days()
             elif route == "/api/storage":
                 self._serve_storage()
+            elif route == "/api/analyst/conversation":
+                self._serve_page_conversation(parse_qs(parsed.query))
             elif route == "/api/analyst/models":
                 self._serve_analyst_models()
+            elif route in ("/api/memory", "/api/memory/log"):
+                self._memory("list" if route == "/api/memory" else "log")
             elif route == "/api/changes":
                 self._serve_changes()
             elif route.startswith("/api/analyst/jobs/"):
@@ -265,12 +279,30 @@ class ReportRequestHandler(BaseHTTPRequestHandler):
         try:
             if not self._host_allowed():
                 self._send_json(HTTPStatus.FORBIDDEN, {"error": "unexpected Host header"})
+            elif route == "/api/memory":
+                self._memory("save")
+            elif re.fullmatch(r"/api/memory/log/[^/]+/undo", route):
+                self._memory("undo", route.split("/")[4])
             elif route == "/api/analyst/ask":
                 self._start_analyst_job()
             elif route.startswith("/api/analyst/proposals/"):
                 self._decide_proposal(route[len("/api/analyst/proposals/"):])
             elif route.startswith("/api/changes/") and route.endswith("/undo"):
                 self._undo_change(route[len("/api/changes/"):-len("/undo")])
+            else:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
+        except BrokenPipeError:
+            pass
+        except Exception as exc:  # pragma: no cover - defensive
+            self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
+
+    def do_DELETE(self) -> None:  # noqa: N802 - stdlib naming
+        route = urlparse(self.path).path
+        try:
+            if not self._host_allowed():
+                self._send_json(HTTPStatus.FORBIDDEN, {"error": "unexpected Host header"})
+            elif re.fullmatch(r"/api/memory/[^/]+", route):
+                self._memory("delete", route.rsplit("/", 1)[1])
             else:
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
         except BrokenPipeError:
@@ -332,6 +364,17 @@ class ReportRequestHandler(BaseHTTPRequestHandler):
         with closing(connect(config.database_path)) as conn:
             self._send_json(HTTPStatus.OK, storage_summary(conn, config))
 
+    def _serve_page_conversation(self, query: dict[str, list[str]]) -> None:
+        config = self.server.config  # type: ignore[attr-defined]
+        selected = (query.get("id") or [None])[0]
+        try:
+            with closing(connect(config.database_path)) as conn:
+                payload = conversations.page_history(conn, selected)
+        except ValueError as exc:
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": str(exc)})
+            return
+        self._send_json(HTTPStatus.OK, payload)
+
     def _serve_analyst_models(self) -> None:
         config = self.server.config  # type: ignore[attr-defined]
         payload: dict[str, object] = {
@@ -353,6 +396,50 @@ class ReportRequestHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "no such job"})
         else:
             self._send_json(HTTPStatus.OK, job)
+
+    def _memory(self, action: str, target: str | None = None) -> None:
+        config = self.server.config  # type: ignore[attr-defined]
+        if action == "list":
+            payload = {"enabled": config.memory_enabled, "path": str(config.data_dir / "memory"),
+                       "files": memory.FILES, "entries": []}
+            if config.memory_enabled:
+                with closing(connect(config.database_path)) as conn:
+                    payload["entries"] = memory.entries(conn, config)
+            self._send_json(HTTPStatus.OK, payload)
+            return
+        if not config.memory_enabled:
+            self._send_json(HTTPStatus.FORBIDDEN, {"error": "Memory is disabled in config."})
+            return
+        body = {}
+        if action in ("undo", "save") or (action == "delete" and self.headers.get("Content-Length") not in (None, "0")):
+            body = self._read_json_body()
+            if body is None:
+                return
+        expected = body.get("expected")
+        if expected is not None and not (isinstance(expected, dict)
+                and all(isinstance(expected.get(k), str) for k in ("id", "file", "text"))):
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid original memory entry."})
+            return
+        try:
+            with closing(connect(config.database_path)) as conn:
+                if action == "log":
+                    result = {"changes": memory.log(conn, config)}
+                elif action == "undo":
+                    result = memory.undo(conn, config, target)
+                else:
+                    if action == "delete":
+                        op = {"op": "delete", "id": target}
+                    elif "id" in body:
+                        op = {"op": "update", "id": body["id"], "text": body.get("text")}
+                    else:
+                        op = {"op": "add", "file": body.get("file", "notes"), "text": body.get("text")}
+                    if expected is not None and expected["id"] != op.get("id"):
+                        raise ValueError("Original entry ID does not match the selected entry.")
+                    result = memory.apply(conn, config, op, expected=expected)
+        except ValueError as exc:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return
+        self._send_json(HTTPStatus.OK, result)
 
     def _serve_changes(self) -> None:
         config = self.server.config  # type: ignore[attr-defined]
@@ -421,6 +508,12 @@ class ReportRequestHandler(BaseHTTPRequestHandler):
         question = str(body.get("question") or "").strip() if isinstance(body, dict) else ""
         model = body.get("model")
         think = body.get("think")
+        conversation_id = body.get("conversation_id")
+        if conversation_id is not None and not (
+            isinstance(conversation_id, str) and re.fullmatch(r"c_[0-9a-f]{12}", conversation_id)
+        ):
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid conversation ID"})
+            return
         history = body.get("history") or []
         valid_history = isinstance(history, list) and len(history) <= analyst.MAX_HISTORY_TURNS and all(
             isinstance(turn, dict)
@@ -458,8 +551,11 @@ class ReportRequestHandler(BaseHTTPRequestHandler):
         try:
             job = self.server.analyst_jobs.start(  # type: ignore[attr-defined]
                 question, model or None, think,
-                [{"question": t["question"], "answer": t["answer"]} for t in history],
+                [{"question": t["question"], "answer": t["answer"]} for t in history], conversation_id,
             )
+        except ValueError as exc:
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": f"{exc}. Start a new conversation."})
+            return
         except AnalystBusy as busy:
             self._send_json(
                 HTTPStatus.CONFLICT,

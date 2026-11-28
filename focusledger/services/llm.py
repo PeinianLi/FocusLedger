@@ -13,8 +13,11 @@ model cannot produce wrong numbers — only weaker wording.
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import logging
+import math
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -169,20 +172,69 @@ def chat(
 
 def model_capabilities(config, model: str, timeout: float = 10.0) -> tuple[str, ...]:
     """What a pulled model supports, e.g. ``("completion", "tools", "thinking")``."""
+    if model.lower().endswith((":cloud", "-cloud")):
+        raise LlmUnavailable("FocusLedger requires a model that runs on this computer")
     base_url = getattr(config, "llm_base_url", DEFAULT_BASE_URL).rstrip("/")
     body = _http_post(f"{base_url}/api/show", {"model": model}, timeout=timeout)
     try:
-        return tuple(str(c) for c in json.loads(body).get("capabilities") or ())
+        metadata = json.loads(body)
+        if metadata.get("remote_host") or metadata.get("remote_model"):
+            raise LlmUnavailable("FocusLedger requires a model that runs on this computer")
+        return tuple(str(c) for c in metadata.get("capabilities") or ())
     except (ValueError, AttributeError) as exc:
         raise LlmUnavailable(f"cannot read capabilities of {model}: {exc}") from exc
 
 
-LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1", "0.0.0.0"}
+def embed(config, texts: list[str], model: str | None = None,
+          timeout: float | None = None) -> list[list[float]]:
+    """Embed a batch of local texts in input order with Ollama's /api/embed."""
+    if not texts:
+        return []
+    if not getattr(config, "llm_enabled", False):
+        raise LlmUnavailable("llm_enabled is false in config")
+    model = model or config.llm_embedding_model
+    if not model:
+        raise LlmUnavailable("No embedding model is configured")
+    budget = timeout if timeout is not None else float(config.llm_timeout_seconds)
+    if budget <= 0:
+        raise LlmUnavailable("Embedding time budget expired")
+    deadline = time.monotonic() + budget
+    # A local Ollama server can also serve remote model aliases. Check its
+    # metadata before handing it any window title, conversation or memory.
+    model_capabilities(config, model, timeout=budget)
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise LlmUnavailable("Embedding time budget expired")
+    base_url = config.llm_base_url.rstrip("/")
+    raw = _http_post(f"{base_url}/api/embed", {"model": model, "input": texts}, timeout=remaining)
+    try:
+        vectors = json.loads(raw)["embeddings"]
+        if not isinstance(vectors, list) or len(vectors) != len(texts):
+            raise ValueError("wrong number of vectors")
+        dimension = len(vectors[0])
+        for vector in vectors:
+            if not isinstance(vector, list) or not dimension or len(vector) != dimension:
+                raise ValueError("inconsistent embedding dimensions")
+            if any(type(n) not in (int, float) or not math.isfinite(n) for n in vector):
+                raise ValueError("invalid embedding values")
+        return [[float(n) for n in vector] for vector in vectors]
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        raise LlmUnavailable(f"Invalid response from the local embedding model: {exc}") from exc
 
 
 def is_loopback(url: str) -> bool:
-    host = (urllib.parse.urlparse(url).hostname or "").lower()
-    return host in LOOPBACK_HOSTS or host.startswith("127.")
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        if parsed.scheme not in {"http", "https"} or parsed.username is not None:
+            return False
+        return parsed.hostname == "localhost" or ipaddress.ip_address(parsed.hostname).is_loopback
+    except ValueError:
+        return False
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 def _opener(url: str):
@@ -193,9 +245,9 @@ def _opener(url: str):
     the proxy, which refuses it with a 403. A model running on this machine
     must always be reached directly.
     """
-    if is_loopback(url):
-        return urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    return urllib.request.build_opener()
+    if not is_loopback(url):
+        raise LlmUnavailable("The Ollama endpoint must use a loopback address")
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
 
 
 def _describe(exc: BaseException) -> str:

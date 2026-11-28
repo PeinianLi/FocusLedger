@@ -7,7 +7,7 @@ from sqlite3 import Connection
 
 # The schema version lives in SQLite's own user_version header field. Each
 # step below runs once, in order, for databases older than its number.
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 
 LOGGER = logging.getLogger(__name__)
 
@@ -60,7 +60,7 @@ def _baseline_v9(conn: Connection) -> None:
     older table shapes in place. It is safe to run on any of them.
     """
     schema = files("focusledger.db").joinpath("schema.sql").read_text(encoding="utf-8")
-    conn.executescript(schema)
+    conn.executescript(schema.split(_V12_SCHEMA, 1)[0])
 
     legacy_raw = "captured_at" in _columns(conn, "raw_activity_events")
     legacy_applications = "last_seen_at" in _columns(conn, "applications")
@@ -449,8 +449,22 @@ def _migrate_v11(conn: Connection) -> None:
     )
 
 
+_V12_SCHEMA = "-- Schema v12: analyst conversations, memories and local search."
+
+
+def _migrate_v12(conn: Connection) -> None:
+    # Install the triggers only after legacy raw storage has its final shape.
+    schema = files("focusledger.db").joinpath("schema.sql").read_text(encoding="utf-8")
+    conn.executescript(schema.split(_V12_SCHEMA, 1)[1])
+    conn.execute(
+        "INSERT OR IGNORE INTO search_chunks(kind, ref, local_date, text, updated_at) "
+        "SELECT 'turn', ref, local_date, text, updated_at FROM searchable_turns"
+    )
+
+
 _STEPS = (
     (9, _baseline_v9),
     (10, _migrate_v10),
     (11, _migrate_v11),
+    (12, _migrate_v12),
 )

@@ -266,3 +266,106 @@ CREATE TABLE IF NOT EXISTS change_log (
     undo TEXT NOT NULL,
     undone_at TEXT
 );
+
+-- Schema v12: analyst conversations, memories and local search.
+CREATE TABLE IF NOT EXISTS conversations (
+    id TEXT PRIMARY KEY,
+    started_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    source TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS conversation_turns (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    question TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    model TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_conversation_turns_conversation
+    ON conversation_turns(conversation_id, created_at);
+
+CREATE TABLE IF NOT EXISTS memory_log (
+    id TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    op TEXT NOT NULL,
+    file TEXT NOT NULL,
+    entry_id TEXT,
+    before_text TEXT,
+    after_text TEXT,
+    conversation_id TEXT,
+    turn_id TEXT,
+    undone_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS search_chunks (
+    id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL,
+    ref TEXT NOT NULL,
+    local_date TEXT,
+    app TEXT,
+    seconds REAL,
+    text TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_search_kind_date ON search_chunks(kind, local_date);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_search_reference ON search_chunks(kind, ref) WHERE kind != 'title';
+CREATE VIRTUAL TABLE IF NOT EXISTS search_fts USING fts5(
+    text, content='search_chunks', content_rowid='id', tokenize='trigram'
+);
+CREATE TABLE IF NOT EXISTS search_vectors (
+    chunk_id INTEGER PRIMARY KEY REFERENCES search_chunks(id) ON DELETE CASCADE,
+    model TEXT NOT NULL,
+    dim INTEGER NOT NULL,
+    vector BLOB NOT NULL
+);
+CREATE TABLE IF NOT EXISTS search_title_days (
+    local_date TEXT PRIMARY KEY,
+    raw_count INTEGER NOT NULL,
+    indexed_at TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS search_text_added AFTER INSERT ON search_chunks BEGIN
+    INSERT INTO search_fts(rowid, text) VALUES (new.id, new.text);
+END;
+CREATE TRIGGER IF NOT EXISTS search_text_removed AFTER DELETE ON search_chunks BEGIN
+    INSERT INTO search_fts(search_fts, rowid, text) VALUES ('delete', old.id, old.text);
+END;
+CREATE TRIGGER IF NOT EXISTS search_text_changed AFTER UPDATE OF text ON search_chunks
+WHEN old.text != new.text BEGIN
+    INSERT INTO search_fts(search_fts, rowid, text) VALUES ('delete', old.id, old.text);
+    INSERT INTO search_fts(rowid, text) VALUES (new.id, new.text);
+    DELETE FROM search_vectors WHERE chunk_id = old.id;
+END;
+
+CREATE VIEW IF NOT EXISTS searchable_turns AS
+    SELECT id AS ref, date(created_at, 'localtime') AS local_date,
+           question || char(10) || answer AS text, created_at AS updated_at
+    FROM conversation_turns;
+CREATE TRIGGER IF NOT EXISTS search_turn_added AFTER INSERT ON conversation_turns BEGIN
+    INSERT INTO search_chunks(kind, ref, local_date, text, updated_at)
+        SELECT 'turn', ref, local_date, text, updated_at FROM searchable_turns WHERE ref = new.id;
+END;
+CREATE TRIGGER IF NOT EXISTS search_turn_removed AFTER DELETE ON conversation_turns BEGIN
+    DELETE FROM search_chunks WHERE kind = 'turn' AND ref = old.id;
+END;
+CREATE TRIGGER IF NOT EXISTS search_turn_changed AFTER UPDATE ON conversation_turns BEGIN
+    UPDATE search_chunks SET (ref, local_date, text, updated_at) =
+        (SELECT ref, local_date, text, updated_at FROM searchable_turns WHERE ref = new.id)
+        WHERE kind = 'turn' AND ref = old.id;
+END;
+
+-- Privacy cleanup can also run on a previously indexed day. Withdraw the old
+-- title immediately, including its vector, until that day's totals are rebuilt.
+CREATE TRIGGER IF NOT EXISTS search_raw_title_changed AFTER UPDATE OF window_title ON raw_activity_events
+WHEN old.window_title IS NOT new.window_title BEGIN
+    DELETE FROM search_chunks WHERE kind = 'title' AND local_date = old.local_date;
+    DELETE FROM search_title_days WHERE local_date = old.local_date;
+END;
+CREATE TRIGGER IF NOT EXISTS search_archived_title_changed AFTER UPDATE OF window_title ON activity_segments
+WHEN old.window_title IS NOT new.window_title BEGIN
+    DELETE FROM search_chunks WHERE kind = 'title' AND local_date = old.local_date;
+    DELETE FROM search_title_days WHERE local_date = old.local_date;
+END;

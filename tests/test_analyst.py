@@ -10,7 +10,7 @@ from focusledger.config import build_default_config
 from focusledger.db.connection import connect
 from focusledger.db.migrations import apply_migrations
 from focusledger.models import ActiveWindowSnapshot
-from focusledger.services import analyst, changes
+from focusledger.services import analyst, changes, memory_curator
 from focusledger.services import llm as llm_service
 from focusledger.services.activity import list_attention_segments, record_activity_snapshot
 from focusledger.services.classify import add_correction
@@ -134,6 +134,8 @@ class ScriptedModel:
         self.calls: list[dict[str, object]] = []
 
     def __call__(self, config, messages, **options):
+        if messages[0].get("content") == memory_curator.SYSTEM:
+            return {"message": {"content": "[]"}}
         self.calls.append({"messages": [dict(m) for m in messages], **options})
         reply = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
         return {"message": reply, "prompt_eval_count": 100, "eval_count": 20}

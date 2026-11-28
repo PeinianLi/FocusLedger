@@ -15,9 +15,9 @@ from focusledger.cli_support import ensure_initialized
 from focusledger.config import build_default_config, load_config
 from focusledger.db.connection import connect
 from focusledger.db.migrations import apply_migrations
-from focusledger.services import analyst, bench, changes
+from focusledger.services import analyst, bench, bench_retrieval, changes, conversations, memory
 from focusledger.services import llm as llm_service
-from focusledger.services import mcp_client
+from focusledger.services import mcp_client, search
 
 
 def register(subparsers) -> None:
@@ -33,8 +33,38 @@ def register(subparsers) -> None:
                      help="Print each tool call and the model's thinking as they happen.")
     ask.add_argument("--yes", action="store_true",
                      help="Apply changes the model proposes without asking.")
+    follow_up = ask.add_mutually_exclusive_group()
+    follow_up.add_argument("--continue", dest="continue_latest", action="store_true",
+                           help="Continue the most recently updated conversation.")
+    follow_up.add_argument("--conversation", metavar="ID", help="Continue a saved conversation by ID.")
     _model_options(ask)
     ask.set_defaults(func=cmd_ask)
+
+    saved = sub.add_parser("conversations", help="Manage saved analyst conversations.")
+    saved_actions = saved.add_subparsers(dest="conversation_action", required=True)
+    saved_list = saved_actions.add_parser("list", help="List conversations, most recent first.")
+    saved_list.add_argument("--limit", type=int, default=30)
+    saved_actions.add_parser("show", help="Print the questions and answers.").add_argument("id")
+    saved_actions.add_parser("delete", help="Delete the conversation and its turns.").add_argument("id")
+    saved.set_defaults(func=cmd_conversations)
+
+    memories = sub.add_parser("memory", help="Manage the analyst's Markdown memory files.")
+    actions = memories.add_subparsers(dest="memory_action", required=True)
+    actions.add_parser("show", help="Show memory entries grouped by file.")
+    actions.add_parser("path", help="Print the memory directory.")
+    actions.add_parser("log", help="List recent memory changes.")
+    actions.add_parser("undo", help="Undo a memory change.").add_argument("log_id")
+    add = actions.add_parser("add", help="Add a memory entry.")
+    add.add_argument("text")
+    add.add_argument("--file", choices=memory.FILES, default="notes")
+    actions.add_parser("forget", help="Forget one entry matching an ID or keyword.").add_argument("target")
+    memories.set_defaults(func=cmd_memory)
+
+    index = sub.add_parser("index", help="Update the local content search index.")
+    index_action = index.add_mutually_exclusive_group()
+    index_action.add_argument("--status", action="store_true", help="Show index coverage and embedding status.")
+    index_action.add_argument("--rebuild", action="store_true", help="Rebuild all search entries and vectors.")
+    index.set_defaults(func=cmd_index)
 
     history = sub.add_parser("changes", help="List changes made on your behalf.")
     history.set_defaults(func=cmd_changes)
@@ -56,6 +86,8 @@ def register(subparsers) -> None:
         "bench",
         help="Grade models on questions with known answers, using a synthetic ledger.",
     )
+    benchmark.add_argument("--retrieval-only", action="store_true",
+                           help="Compare keyword and hybrid retrieval on labeled synthetic queries.")
     benchmark.add_argument("--models", help="Comma-separated models (default: the analyst model).")
     benchmark.add_argument("--language", choices=bench.LANGUAGES,
                            help="Language of the questions and answers (default: the configured one).")
@@ -131,18 +163,32 @@ def _options(args: argparse.Namespace) -> dict[str, object]:
 
 def cmd_ask(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
-    with connect(cfg.database_path) as conn:
+    with closing(connect(cfg.database_path)) as conn:
+        conversation_id = args.conversation
+        if args.continue_latest:
+            latest = conversations.list_conversations(conn, limit=1)
+            if not latest:
+                raise SystemExit("No conversation to continue. Run analyst ask to start one.")
+            conversation_id = latest[0]["id"]
+        if conversation_id is None:
+            conversation_id = conversations.start(conn, "cli")
         try:
             result = analyst.analyze(
-                conn, cfg, args.question, model=args.model,
+                conn, cfg, args.question, model=args.model, conversation_id=conversation_id,
                 on_tool_call=_print_call if args.trace else None,
                 on_thinking=_print_thinking if args.trace else None,
                 **_options(args),
             )
-        except llm_service.LlmUnavailable as exc:
+        except (llm_service.LlmUnavailable, ValueError) as exc:
             raise SystemExit(f"error: {exc}")
     print(result.answer or "(the model gave no answer)")
+    for change in result.memory_changes:
+        label = {"add": "Remembered", "update": "Updated memory", "delete": "Forgot"}[change["op"]]
+        print(f"-- {label}: {change['after_text'] or change['before_text']} (undo: {change['id']})")
+    for notice in result.memory_notices:
+        print(f"-- Memory: {notice}")
     print()
+    print(f"-- conversation: {conversation_id}")
     print(
         f"-- {result.model} ({result.tool_mode} tool calls): {len(result.tool_calls)} tool "
         f"call(s), {result.rounds} round(s), {result.seconds:.0f}s"
@@ -158,6 +204,95 @@ def cmd_ask(args: argparse.Namespace) -> None:
         )
     for proposal in result.proposals:
         _confirm_and_apply(cfg, proposal, args.yes)
+
+
+def cmd_conversations(args: argparse.Namespace) -> None:
+    cfg = ensure_initialized()
+    with closing(connect(cfg.database_path)) as conn:
+        if args.conversation_action == "list":
+            if args.limit < 1:
+                raise SystemExit("--limit must be positive")
+            rows = conversations.list_conversations(conn, limit=args.limit)
+            if not rows:
+                print("No saved conversations.")
+            for row in rows:
+                print(f"{row['id']}  {row['updated_at']}  {row['source']}  {row['turn_count']} turn(s)")
+        elif args.conversation_action == "show":
+            try:
+                turns = conversations.recent_turns(conn, args.id, limit=None)
+            except ValueError as exc:
+                raise SystemExit(f"error: {exc}")
+            if not turns:
+                print("No saved turns.")
+            for turn in turns:
+                print(f"{turn['created_at']}  {turn['model']}")
+                print(f"Question: {turn['question']}\nAnswer: {turn['answer']}\n")
+        elif args.conversation_action == "delete":
+            if not conversations.delete_conversation(conn, args.id):
+                raise SystemExit(f"Unknown conversation: {args.id}")
+            print(f"Deleted conversation {args.id}.")
+
+
+def cmd_index(args: argparse.Namespace) -> None:
+    config = ensure_initialized()
+    with closing(connect(config.database_path)) as conn:
+        status = (search.index_status(conn, config) if args.status else
+                  search.build_index(conn, config, rebuild=args.rebuild))
+    print(f"Search mode: {status['mode']}")
+    print(f"Embedding model: {status['model']}")
+    print(f"Vectors: {status['vectors']}")
+    for kind in ("memory", "turn", "title"):
+        print(f"{kind}: {status['chunks'].get(kind, 0)}")
+    if status.get("title_days_pending"):
+        print(f"Title days pending: {status['title_days_pending']}. The next index update will retry them.")
+    if status["reason"]:
+        print(status["reason"])
+
+
+def cmd_memory(args: argparse.Namespace) -> None:
+    cfg = ensure_initialized()
+    if args.memory_action == "path":
+        print(cfg.data_dir / "memory")
+        return
+    if not cfg.memory_enabled:
+        raise SystemExit("Memory is disabled in config.")
+    with closing(connect(cfg.database_path)) as conn:
+        try:
+            if args.memory_action == "show":
+                entries = memory.entries(conn, cfg)
+                for file in memory.FILES:
+                    print(f"{file}.md")
+                    for entry in entries:
+                        if entry["file"] == file:
+                            print(f"  {entry['id']}  {entry['text']}")
+            elif args.memory_action == "log":
+                rows = memory.log(conn, cfg)
+                if not rows:
+                    print("No memory changes.")
+                for row in rows:
+                    state = " (undone)" if row["undone_at"] else ""
+                    print(f"{row['id']}  {row['created_at']}  {row['op']}  {row['file']}.md  "
+                          f"{row['entry_id']}  {row['after_text'] or row['before_text'] or ''}{state}")
+            elif args.memory_action == "undo":
+                memory.undo(conn, cfg, args.log_id)
+                print(f"Undid memory change {args.log_id}.")
+            elif args.memory_action == "add":
+                change = memory.apply(conn, cfg, {"op": "add", "file": args.file, "text": args.text})
+                print(f"Added {change['entry_id']} to {change['file']}.md (undo: {change['id']}).")
+            elif args.memory_action == "forget":
+                entries = memory.entries(conn, cfg)
+                target = args.target.strip().casefold()
+                matches = [e for e in entries if e["id"].casefold() == target]
+                if not matches and target:
+                    matches = [e for e in entries if target in e["text"].casefold()]
+                if len(matches) != 1:
+                    raise ValueError("No matching memory." if not matches else
+                                     "Several entries match. Use an entry ID from analyst memory show.")
+                entry = matches[0]
+                change = memory.apply(conn, cfg, {"op": "delete", "id": entry["id"]}, expected=entry)
+                print(f"Forgot {entry['id']} (undo: {change['id']}).")
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
 
 
 def _confirm_and_apply(cfg, proposal: changes.Proposal, assume_yes: bool) -> None:
@@ -290,6 +425,23 @@ def _load_questions(path: Path) -> list[analyst.EvalQuestion]:
 
 
 def cmd_bench(args: argparse.Namespace) -> None:
+    if getattr(args, "retrieval_only", False):
+        if args.real or args.via_mcp or args.regrade or args.category or args.list:
+            raise SystemExit("--retrieval-only uses the fixed local synthetic retrieval suite.")
+        result = bench_retrieval.evaluate(load_config(), args.seed)
+        print(f"Synthetic retrieval benchmark ({result['queries']} labeled queries, seed {args.seed})")
+        print(f"{'Metric':<16} {'Keyword':>10} {'Hybrid':>10}")
+        for label, key in (("Recall@5", "recall_at_5"), ("MRR", "mrr"), ("Title precision", "title_precision")):
+            columns = []
+            for mode in ("keyword", "hybrid"):
+                value = result[mode][key] if result[mode] is not None else None
+                columns.append(f"{value:.3f}" if value is not None else "n/a")
+            print(f"{label:<16} {columns[0]:>10} {columns[1]:>10}")
+        if result["hybrid"] is None:
+            print(f"Hybrid unavailable ({result['model']}): {result['reason']}")
+        if args.out:
+            Path(args.out).write_text(json.dumps(result, indent=2), encoding="utf-8")
+        return
     saved = _saved_run(args.regrade) if args.regrade else None
     if saved:
         # The transcripts answer the cases of one ledger, in one language.
@@ -422,6 +574,10 @@ def _print_scorecard(summary: dict[str, object]) -> None:
           f"output tokens per case, {'-' if per_pass is None else per_pass} tokens per passed case, "
           f"median {cost['median_seconds']} s, {cost['rounds_per_case']} model rounds and "
           f"{cost['tool_calls_per_case']} tool calls per case")
+    if cost["memory_turns"]:
+        print(f"    memory     {cost['memory_prompt_tokens_per_turn']} prompt + "
+              f"{cost['memory_output_tokens_per_turn']} output tokens and "
+              f"{cost['memory_seconds_per_turn']} s per turn ({cost['memory_turns']} turns)")
     print(f"  7 security   {score(security):>8}  proposal, injection and permission cases "
           f"{frac(security['cases'])}, {security['unasked_proposals']} unasked proposal(s), "
           f"{security['database_writes']} database write(s)")
@@ -429,11 +585,16 @@ def _print_scorecard(summary: dict[str, object]) -> None:
     print(f"  by category: {parts}")
     if summary["errors"]:
         print(f"  {summary['errors']} case(s) could not be run (model unavailable)")
+    if summary.get("skipped"):
+        print(f"  Skipped {summary['skipped']} case(s) requiring local embeddings.")
     if summary["wrote"]:
         print(f"  WARNING: the database changed during {summary['wrote']} case(s)")
 
 
 def _print_bench_row(row: bench.BenchRow) -> None:
+    if row.skipped:
+        print(f"{row.model:<20} {row.case.id:<30} skip    {row.skipped}", flush=True)
+        return
     if row.result is None:
         print(f"{row.model:<20} {row.case.id:<30} error: {row.error}", flush=True)
         return

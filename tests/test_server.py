@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import http.client
+from contextlib import closing
 import json
 import sqlite3
 import tempfile
@@ -9,6 +10,7 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
@@ -299,6 +301,49 @@ class DaysAndAnalystTests(ServerTestCase):
         for history in ("not a list", [{"question": "q"}], [{"question": "q", "answer": "a"}] * 9):
             status, _ = self.post("/api/analyst/ask", {"question": "hi", "history": history})
             self.assertEqual(status, 400, history)
+
+    def memory_delete(self, entry_id, body=None, foreign=False):
+        host, port = self.server.server_address
+        with closing(http.client.HTTPConnection(host, port, timeout=5)) as client:
+            headers = {"Content-Type": "application/json"}
+            if foreign:
+                headers["Host"] = f"foreign.example:{port}"
+            client.request("DELETE", f"/api/memory/{entry_id}",
+                           None if body is None else json.dumps(body), headers)
+            response = client.getresponse()
+            return response.status, json.load(response)
+
+    def test_memory_edit_delete_log_and_undo(self) -> None:
+        status, change = self.post("/api/memory", {"file": "goals", "text": "Write daily."})
+        self.assertEqual(status, 200, change)
+        listing = json.loads(self.get("/api/memory").read())
+        self.assertEqual(Path(listing["path"]), self.config.data_dir / "memory")
+        self.assertEqual(listing["files"], ["agreements", "preferences", "goals", "notes"])
+        entry, = listing["entries"]
+        self.assertEqual(entry["id"], change["entry_id"])
+        status, _ = self.post("/api/memory", {"id": entry["id"], "text": "Read daily.", "expected": entry})
+        self.assertEqual(status, 200)
+        self.assertEqual(self.memory_delete(entry["id"], {"expected": entry})[0], 400)
+        self.assertEqual(self.memory_delete(entry["id"], foreign=True)[0], 403)
+        status, removed = self.memory_delete(entry["id"])
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(self.get("/api/memory").read())["entries"], [])
+        status, undone = self.post(f"/api/memory/log/{removed['id']}/undo", {})
+        self.assertEqual(status, 200)
+        self.assertTrue(undone["undone_at"])
+        self.assertEqual(json.loads(self.get("/api/memory").read())["entries"][0]["text"], "Read daily.")
+        history = json.loads(self.get("/api/memory/log").read())["changes"]
+        self.assertEqual([row["op"] for row in history], ["delete", "update", "add"])
+
+    def test_disabled_memory_api_leaves_files_unopened(self) -> None:
+        self.server.config = replace(self.config, memory_enabled=False)
+        listing = json.loads(self.get("/api/memory").read())
+        self.assertFalse(listing["enabled"])
+        self.assertEqual(listing["entries"], [])
+        self.assertEqual(self.post("/api/memory", {"text": "Remember me"})[0], 403)
+        self.assertEqual(self.memory_delete("m_missing")[0], 403)
+        self.assertEqual(self.status_of("/api/memory/log"), 403)
+        self.assertFalse((self.config.data_dir / "memory").exists())
 
     def annotation_count(self) -> int:
         conn = sqlite3.connect(self.config.database_path)

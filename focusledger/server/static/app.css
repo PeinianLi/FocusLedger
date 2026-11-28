@@ -435,6 +435,12 @@ table.tv td .swatch { width: 8px; height: 8px; border-radius: 2px; display: inli
 .change-row .when { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); }
 .change-row .what { color: var(--ink-2); min-width: 0; overflow-wrap: anywhere; }
 .change-row.undone .what { color: var(--ink-3); text-decoration: line-through; }
+.memory-panel { margin: 10px 0; }
+.memory-panel code, .memory-entry span, .memory-note { overflow-wrap: anywhere; }
+.memory-panel h4 { margin: 10px 0 4px; }
+.memory-entry, .memory-note { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.memory-entry span { flex: 1; min-width: 10em; }
+.memory-panel .ask-row { margin-top: 12px; }
 @media (max-width: 860px) {
   .ask-row { flex-direction: column; } .ask-row .btn { padding: 8px 18px; }
   .change-row { grid-template-columns: 1fr auto; } .change-row .when { grid-column: 1 / -1; }

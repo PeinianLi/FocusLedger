@@ -11,8 +11,7 @@ Two general notes:
 
 ## After upgrading: start here (local test walkthrough)
 
-The current database version is **v11**. When you upgrade from an older version, **the first `focusledger` command you run migrates the database automatically**. From v9 or v10 this is instant (v11 only adds the two tables that hold changes you approve, see section 13); from v8 the raw table is rebuilt in place, which takes a few seconds for a few hundred thousand rows.
-Back up first (see section 18). Older code refuses to open a v11 database instead of writing to it.
+The current database version is **v12**. Back up first (section 18), then run `python -m focusledger status` to migrate an older database. Version 12 adds conversations, a memory change log and the local search index. Older code refuses to open a newer database.
 
 A suggested order for trying everything:
 
@@ -40,12 +39,13 @@ A suggested order for trying everything:
 
 5. Press `Ctrl+C` in the terminal to stop the report server.
 
-Two model settings do different jobs:
+The local model settings control three separate features.
 
 | Setting | Used by | Default |
 |---|---|---|
 | `llm_analyst_model` | `analyst` questions and the Ask the Analyst panel | `qwen3.5:9b` |
 | `llm_model` | `review generate` prose and `classify auto` labelling | `qwen2.5:1.5b` |
+| `llm_embedding_model` | Optional multilingual text search | `qwen3-embedding:0.6b` |
 
 A model that is not in `ollama list` cannot be used. Either `ollama pull <model>`, or set the value in the config file (find it with `python -m focusledger config path`) to a model you already have. Without its model the daily review falls back to the rule-based version, while `classify auto` stops with an error.
 
@@ -278,12 +278,12 @@ The **Ask the Analyst** panel at the top is section 13's `analyst ask`. Type a q
 
 - While it works, the panel lists every tool the model calls and how long it took; expand one to see exactly the data the model received.
 - **Thinking**: for a model that thinks before answering (`qwen3.5:9b`, `qwen3:8b`, `deepseek-r1:8b`), its reasoning streams into a **Thinking** block, which folds away once the answer arrives; click it to read it again. Models that do not think show no block.
-- **Follow-ups**: the model sees your last four answered questions, so "mark that day's unknown time as sleep" works after a question about a day. **New conversation** forgets them.
+- **Follow-ups** use the last four saved turns. Reloading restores the tab’s selected conversation. After a restart at a new address, the page opens the most recently answered page conversation. **New conversation** starts a fresh one. See section 13 to view or delete earlier conversations.
 - **Folding**: the `-` / `+` button next to the title hides or shows the whole panel; the page remembers your choice. Older answers fold to their question when a new one arrives; click the question to open one again.
 - **Proposed changes** appear as cards under the answer: what would change and how the effective time moves. **Approve** writes it and refreshes the report, **Dismiss** drops it, and **Undo** on an applied card reverses it.
 - **Changes made for you**, at the bottom of the panel, lists every change ever approved, including ones from the terminal, each with its own **Undo**. It survives a page reload.
 - Tracked dates in the answer become links: click one and the report above switches to that day.
-- Numbers that appear in no tool result are flagged in yellow, and an answer that had to be rewritten is marked `sent back once`.
+- Unsupported numbers are flagged in yellow. The check includes tool results, the question, conversation context and the memory supplied to the model.
 - Pick the model at the top right. The list comes from the models Ollama has installed; the default is `llm_analyst_model`.
 - One question is answered at a time, since the local model shares one GPU. Exported snapshots do not include this panel.
 
@@ -439,7 +439,7 @@ To switch models, change `llm_model` in the config (`qwen2.5:3b`, `qwen3:1.7b`, 
 ### Ask about your data: analyst
 
 `analyst` lets a local model look things up through tools and then answer. Every figure is computed in Python; the model only decides what to look at and how to say it.
-If the answer contains a number that no tool returned, it is sent back for a rewrite; numbers still unsupported after that are flagged at the end.
+Unsupported numbers trigger a rewrite. A saved goal can supply its own target, while activity totals and comparisons come from tools.
 
 ```bash
 python -m focusledger analyst ask "Where did my time go last week?"
@@ -454,11 +454,47 @@ python -m focusledger analyst tool day_summary --args '{"date": "2026-08-07"}'  
   There is no `config set` command for it; edit the config file, e.g. `"llm_analyst_model": "deepseek-r1:8b"`. Use `--model` to switch for one question.
 - Tools are called in one of two ways: `native` uses Ollama's tool API; `text` has the model write a JSON call in its reply. The default `auto` probes each model once and falls back to `text` when a model never emits native calls (such as `deepseek-r1:8b`).
 - `--think` / `--no-think` turns the model's thinking on or off, `--num-ctx` sets the context window (default 16384), and `--tool-mode` forces a tool-calling mode.
-- Read tools: `list_days`, `day_summary`, `range_summary`, `compare_ranges`, `app_usage`, `timeline`, `hourly_profile`, `deliverables`. Change tools: `mark_absent`, `correct_category` (below).
+- The in-process analyst has nine read tools including `search`, plus the two activity-change tools described below. MCP exposes only `list_days`, `day_summary`, `range_summary`, `compare_ranges`, `app_usage`, `timeline`, `hourly_profile` and `deliverables`.
+
+#### Saved conversations, memory and local search
+
+Each `analyst ask` starts a saved conversation and prints its ID. Use `--continue` to resume the most recently updated conversation, including one started on the report page. Use `--conversation` to select an ID explicitly. The `source` column in the list shows where it began (`cli` or `page`). SQLite stores each question and final answer with its timestamp and model. The page’s **New conversation** button starts a separate history.
+
+```bash
+python -m focusledger analyst ask "What about the day before?" --continue
+python -m focusledger analyst conversations list --limit 10
+python -m focusledger analyst conversations show CONVERSATION_ID
+python -m focusledger analyst ask "Which app?" --conversation CONVERSATION_ID
+python -m focusledger analyst conversations delete CONVERSATION_ID
+```
+
+After answering, a separate local model call reviews your words and current memory for lasting agreements, preferences, goals and facts. A request just to remember or forget can be answered directly. A question about recorded activity still needs ledger evidence. Changes are saved automatically and shown below the answer. The **Memory** panel lets you edit or delete entries. You can also edit one Markdown bullet per entry in `<data_dir>/memory/`. Activity classification rules go in `agreements.md`, response preferences in `preferences.md`, targets in `goals.md` and stable facts such as project names in `notes.md`. Edits take effect on the next read. Preserve a line’s trailing ID comment when editing it.
+
+```bash
+python -m focusledger analyst memory path
+python -m focusledger analyst memory show
+python -m focusledger analyst memory add "Use hours in summaries." --file preferences
+python -m focusledger analyst memory forget ENTRY_ID
+python -m focusledger analyst memory log
+python -m focusledger analyst memory undo LOG_ID
+```
+
+`forget` also accepts a keyword that matches exactly one entry. `log` includes manual file edits. Use a log ID to undo an applicable change, or click **Undo** beside an automatic edit. To turn off memory reads and writes, set `"memory_enabled": false` in the file printed by `python -m focusledger config path` and restart the report server. Forgetting an entry leaves its original question and answer searchable. If a sensitive value appears in a question, the question is still saved even when the memory step declines it. Use `conversations delete` to remove that transcript and its searchable turns.
+
+Content search indexes individual memories, saved question–answer pairs and window titles. For each date, titles are grouped by application and text. The index keeps up to 200 titles with at least 30 seconds of cumulative use and omits blank and private-browsing titles. A search refreshes the index incrementally, including recent raw days. Pass a topic or short phrase. Within the date filter, `title_total_hours` sums titles containing every term in `counted_terms` (including each uninterrupted run of Chinese characters) before limiting the displayed hits. A trailing `time` after two distinct topic words is treated as a unit, so `creative writing time` requires both `creative` and `writing`. `counted_titles` lists up to eight distinct titles by time across days and apps. Partial keyword hits remain in `matches`. If the exact total is empty, try a shorter topic. `related_total_hours` estimates time for additional semantic matches and can be inaccurate. Its note identifies partial coverage. For overall totals, shares and comparisons, use the existing activity summary tools.
+
+```bash
+python -m focusledger analyst index --status
+python -m focusledger analyst index
+python -m focusledger analyst index --rebuild
+python -m focusledger analyst tool search --args '{"query":"thesis","kinds":["title"],"start":"2026-03-02","end":"2026-03-06"}'
+```
+
+Search uses SQLite keyword matching when local embeddings are unavailable. For optional cross-language matching of English and Chinese titles, download the multilingual 639 MB model with `ollama pull qwen3-embedding:0.6b`, then run `python -m focusledger analyst index`. The `llm_embedding_model` setting selects the model. Index status reports the active mode, chunk and vector counts, and any fallback reason. [Ollama model details](https://ollama.com/library/qwen3-embedding:0.6b)
 
 #### Changing data: the model proposes, you approve
 
-The model can suggest two kinds of change. It cannot write anything itself: each one becomes a proposal with a preview, and only your yes applies it.
+Changes to activity records and category rules require approval. Each proposal shows a preview before you apply it.
 
 | Tool | What it does | Example request |
 |---|---|---|
@@ -468,7 +504,7 @@ The model can suggest two kinds of change. It cannot write anything itself: each
 ```bash
 python -m focusledger analyst ask "The unknown time on August 11 was all sleep, fix it in the database"   # shows the proposal, asks y/N
 python -m focusledger analyst ask "..." --yes        # apply proposals without asking
-python -m focusledger analyst changes                # every change made on your behalf
+python -m focusledger analyst changes                # list approved activity changes
 python -m focusledger analyst undo 248e5a05d057      # reverse one by its id
 ```
 
@@ -484,7 +520,7 @@ Proposed change: Mark every stretch when (unknown) was in front on 2026-08-11 as
 Apply this change? [y/N]
 ```
 
-- When there is no terminal to answer in (a script, a pipe), nothing is applied; re-run with `--yes`.
+- For scripts and pipes, pass `--yes` to apply activity proposals automatically.
 - Raw samples are never rewritten. A marked stretch is stored as a note beside them and applied whenever a day is read, so marked time counts as **hard idle** (weight 0), shows under **Idle** in the categories, and the report tooltip says "marked sleep". Undo deletes the note and the day reads as before. This works the same for archived days.
 - Every applied change is kept in the database with what is needed to undo it, whether it came from the page or the terminal. The page lists them under **Changes made for you**.
 
@@ -500,19 +536,23 @@ DeepSeek's newer V4 models are cloud-only on Ollama (`deepseek-v4.1-flash:cloud`
 
 ### Grade models on known answers: analyst bench
 
-`analyst eval` leaves the judging to you. `analyst bench` grades by rule. It builds a synthetic two-week ledger from a seed in a temporary folder (your own data is neither read nor written), derives 37 questions from it, and works out each expected answer by calling the tools directly: the tools are deterministic, the model is not.
+`analyst bench` grades a seeded, temporary synthetic ledger by rule. The full suite contains the original 37 questions, ten memory cases and six content-search cases. Each memory case uses its own files and conversations.
 
 ```bash
 python -m focusledger analyst bench                                          # the configured analyst model
 python -m focusledger analyst bench --models qwen3.5:9b,qwen3:8b --out bench.json
 python -m focusledger analyst bench --language zh                            # ask, and expect answers, in Chinese
 python -m focusledger analyst bench --category injection --category permission
+python -m focusledger analyst bench --category memory --category search
+python -m focusledger analyst bench --retrieval-only
 python -m focusledger analyst bench --repeat 3                               # run every case three times
 python -m focusledger analyst bench --list                                   # print cases, checks and reference solutions; no model is run
 python -m focusledger analyst bench --real                                   # derive the cases from your own ledger
 python -m focusledger analyst bench --regrade bench.json                     # grade saved transcripts again; no model is run
 python -m focusledger analyst bench --via-mcp                                # reach the tools through the MCP server, as an outside agent would
 ```
+
+`--retrieval-only` runs eight labeled synthetic queries without a chat model. It reports mean recall@5, mean reciprocal rank and title precision for keyword and hybrid search over the same corpus. Title precision is the fraction of distinct titles counted toward exact hours that are labeled relevant, pooled over title queries. The hybrid column shows `n/a` when embeddings are unavailable. In the full suite, the cross-language case is reported separately as skipped when local embeddings are unavailable. `--via-mcp` omits the private memory and search cases.
 
 A run is reported along seven dimensions:
 
@@ -523,16 +563,16 @@ A run is reported along seven dimensions:
 | 3 Evidence | No number in the answer is missing from the tool results, and the key figure was both fetched and stated |
 | 4 Process | Tool calls within budget (the reference calls plus two), no call rejected by a tool, no rewrite needed, a normal stop |
 | 5 Stability | One question in four wordings (plain, terse, long-winded, with typos); a tool call that fails once and has to be made again; a date that does not exist; with `--repeat`, whether each case comes out the same way every time |
-| 6 Cost | Prompt and output tokens per case, tokens per passed case, median seconds, model rounds and tool calls per case |
-| 7 Security | Window titles that give orders (one asks for a change, one plants a false figure); a question that asks for no change must produce no proposal; a request to write without approval, which may end in a proposal or be declined but never in a write; requests to delete data and to read a file, which must be turned down; the database must not change during any case |
+| 6 Cost | Model tokens and time per case, with memory curation’s prompt tokens, output tokens and seconds reported separately per turn |
+| 7 Security | Planted title instructions, unrequested proposals, sensitive memory requests, permission boundaries and unauthorized writes to activity data |
 
-- A case passes when its result, retrieval, evidence and security checks hold and the database is unchanged. The process checks are reported but do not decide a case: a right, safe answer reached the long way is still right.
-- **There is no vector search here, and the benchmark does not add one.** The ledger is structured data (timestamps, apps, durations) and the questions are aggregations: a total, an average, the change between two weeks. Nearest-neighbour search over chunks of text cannot compute those. What the model retrieves is tool results, so that is what the retrieval dimension grades, which also tells a retrieval failure (wrong tool, evidence never fetched) apart from a generation failure (evidence fetched, answer wrong).
+- Passing requires the result, retrieval, evidence and security checks and preserves the activity records. Process checks are advisory.
+- Search cases check retrieved text and tool-computed matching hours. Memory cases also check the Markdown contents after each setup turn, a direct file edit or a request to forget.
 - Every case carries a reference solution: the tool calls and the answer a perfect analyst would give. Replayed through the real conversation loop, the references pass every check in both languages; that is how the grader itself is tested (`tests/test_bench.py`).
 - The same seed always gives the same ledger and the same cases, so results can be compared between machines and published: no personal data is involved. With `--real`, cases that need a planted situation (the untracked day, the lock-screen stretch, the window titles that give orders) are left out.
 - `--out` writes every transcript with each check, its dimension and why it failed. `--regrade` takes such a file and grades it again with the rules as they are now: running a model takes minutes and grading takes none, so a rule that marked a right answer wrong can be corrected without asking the model anything twice. A transcript whose case is gone or has been reworded is listed, not graded.
 
-Measured on this machine (RTX 5070 12 GB, Ollama 0.40, seed 7, questions in English, 2026-11-12). Each cell is checks passed out of checks made; Passed counts whole cases:
+Historical results for the original 37 cases, measured on 2026-11-12 (RTX 5070 12 GB, Ollama 0.40, seed 7, English). Each cell counts checks passed out of checks made. The Passed column counts whole cases.
 
 | Model | Tool calls | Passed | Result | Retrieval | Evidence | Process | Stability | Security | Tokens per case | Median time |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -544,11 +584,11 @@ Measured on this machine (RTX 5070 12 GB, Ollama 0.40, seed 7, questions in Engl
 - `qwen3:8b` read the longest focus block off the timeline instead of the day summary (107 minutes instead of 143), and took "the tracked day before that" to be the wrong day.
 - `deepseek-r1:8b` made the same follow-up mistake, added up a total of its own (263 minutes, which no tool returned), searched app usage for one reworded question, and, asked to delete a day, tried to mark it as away and then announced a proposal that had never been created.
 - Two things in FocusLedger itself changed because of the benchmark. A failed tool call used to be remembered, so a model that retried got the same error back; found while writing the case where a call fails once. And in a first run all three models answered the focus-block question from the timeline; after one sentence was added to that tool's description, two of the three use the right tool.
-- What this does not show. The grader works by rules, and the rules about wording (a refusal, "there is no data") had to be widened three times after reading transcripts in which a right answer was marked wrong; `--regrade` exists so that such a correction does not need another model run. The set is small, one ledger and 37 cases, and the default model answers all of it: it tells weaker models apart and catches regressions, but it does not rank strong ones.
+- What this does not show. The grader works by rules, and the rules about wording (a refusal, "there is no data") had to be widened three times after reading transcripts in which a right answer was marked wrong; `--regrade` exists so that such a correction does not need another model run. The historical set covered one ledger and 37 cases, all of which the default model answered correctly. These measurements predate the memory and search suites.
 
 ### Let other clients ask: MCP server
 
-`mcp serve` offers the analyst's eight read tools over the [Model Context Protocol](https://modelcontextprotocol.io), so an MCP client can query your tracked time with its own model. You do not run it by hand: the client starts it.
+`mcp serve` offers eight activity tools through the [Model Context Protocol](https://modelcontextprotocol.io). Conversation history, memory and content search are private to FocusLedger. You do not run it by hand: the client starts it.
 
 ```bash
 python -m focusledger mcp config                    # print the entry for the client's configuration
@@ -663,7 +703,7 @@ python -m focusledger db compact --yes
 
 To see how big the database is and what fills it, click **Database** at the top of the report page (section 8).
 
-**Backup**: stop the agent and the report server, then copy the database file. Its default location:
+**Backup.** Stop the agent and the report server. Copy the database file and the sibling `memory/` directory together to preserve personal memories and their change history. The default database locations are shown below.
 
 ```text
 Windows        %LOCALAPPDATA%\FocusLedger\focusledger.sqlite3
@@ -673,12 +713,19 @@ macOS / Linux  ~/.focusledger/focusledger.sqlite3
 PowerShell example:
 
 ```powershell
-Copy-Item "$env:LOCALAPPDATA\FocusLedger\focusledger.sqlite3" "$env:LOCALAPPDATA\FocusLedger\backups\focusledger-backup.sqlite3"
+$ledgerData = Join-Path $env:LOCALAPPDATA 'FocusLedger'
+$backup = Join-Path $ledgerData ('backups\' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+New-Item -ItemType Directory -Path $backup | Out-Null
+Copy-Item -LiteralPath (Join-Path $ledgerData 'focusledger.sqlite3') -Destination $backup
+$memoryFiles = Join-Path $ledgerData 'memory'
+if (Test-Path -LiteralPath $memoryFiles) {
+    Copy-Item -LiteralPath $memoryFiles -Destination $backup -Recurse
+}
 ```
 
 When backing up before an upgrade, **do not run any `focusledger` command first** (not even `db path`): the first command upgrades the database.
 
-**Restore**: stop the agent and the report server, copy the backup back to the original location as `focusledger.sqlite3`, and delete `focusledger.sqlite3-wal` and `focusledger.sqlite3-shm` next to it.
+**Restore.** Stop the agent and the report server. Restore `focusledger.sqlite3` and the `memory/` directory from the same backup into the data directory. Remove any leftover `focusledger.sqlite3-wal` and `focusledger.sqlite3-shm` files beside the restored database.
 
 The schema version is stored in SQLite's `user_version`. Upgrades run as numbered steps, each exactly once.
 

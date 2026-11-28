@@ -1168,11 +1168,12 @@
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body || {})
-    }).then(function (r) {
-      return r.json().then(function (payload) {
-        if (!r.ok) throw new Error(payload.error || "HTTP " + r.status);
-        return payload;
-      });
+    }).then(jsonResponse);
+  }
+  function jsonResponse(response) {
+    return response.json().then(function (payload) {
+      if (!response.ok) throw new Error(payload.error || "HTTP " + response.status);
+      return payload;
     });
   }
   function readFlag(key) { try { return window.localStorage.getItem(key) === "1"; } catch (e) { return false; } }
@@ -1283,6 +1284,73 @@
     </details>`;
   }
 
+  function MemoryPanel(props) {
+    var o = useState(false); var open = o[0], setOpen = o[1];
+    var d = useState(null); var data = d[0], setData = d[1];
+    var s = useState(null); var editing = s[0], setEditing = s[1];
+    var t = useState(""); var text = t[0], setText = t[1];
+    var f = useState("notes"); var file = f[0], setFile = f[1];
+    var b = useState(false); var busy = b[0], setBusy = b[1];
+    var e = useState(""); var error = e[0], setError = e[1];
+    useEffect(function () {
+      if (!open) return;
+      var alive = true;
+      fetch("/api/memory", { cache: "no-store" }).then(jsonResponse)
+        .then(function (payload) { if (alive) setData(payload); })
+        .catch(function (err) { if (alive) setError(String(err.message || err)); });
+      return function () { alive = false; };
+    }, [open, props.version]);
+
+    function edit(entry) {
+      setEditing(entry); setText(entry ? entry.text : ""); setFile(entry ? entry.file : "notes");
+    }
+    function change(promise) {
+      setBusy(true); setError("");
+      promise.then(function () { edit(null); props.onChanged(); })
+        .catch(function (err) { setError(String(err.message || err)); props.onChanged(); })
+        .finally(function () { setBusy(false); });
+    }
+    function save(event) {
+      event.preventDefault();
+      if (!text.trim() || busy) return;
+      change(postJson("/api/memory", editing ? { id: editing.id, text: text, expected: editing }
+                                             : { file: file, text: text }));
+    }
+    function forget(entry) {
+      change(fetch("/api/memory/" + encodeURIComponent(entry.id), { method: "DELETE",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ expected: entry })
+      }).then(jsonResponse));
+    }
+    return html`<details className="changes" onToggle=${function (ev) { setOpen(ev.currentTarget.open); }}>
+      <summary>Memory</summary>
+      ${open && data && data.enabled ? html`<div className="memory-panel">
+        <code>${data.path}</code>
+        ${data.files.map(function (name) {
+          return html`<section key=${name}><h4>${name}.md</h4>
+            ${data.entries.filter(function (entry) { return entry.file === name; }).map(function (entry) {
+              return html`<div key=${entry.id} className="memory-entry">
+                <span>${entry.text}</span>
+                <button className="btn" disabled=${busy} onClick=${function () { edit(entry); }}>Edit</button>
+                <button className="btn" disabled=${busy} onClick=${function () { forget(entry); }}>Delete</button>
+              </div>`;
+            })}
+          </section>`;
+        })}
+        <form className="ask-row" onSubmit=${save}>
+          <select className="date-select" aria-label="Memory file" value=${file} disabled=${busy || !!editing}
+            onChange=${function (ev) { setFile(ev.target.value); }}>
+            ${data.files.map(function (name) { return html`<option key=${name} value=${name}>${name}.md</option>`; })}
+          </select>
+          <textarea rows="1" aria-label="Memory text" placeholder="Memory text" maxLength="300" value=${text}
+            disabled=${busy} onChange=${function (ev) { setText(ev.target.value); }}></textarea>
+          <button className="btn" disabled=${busy || !text.trim()}>${editing ? "Save" : "Add"}</button>
+          ${editing ? html`<button className="btn" type="button" disabled=${busy} onClick=${function () { edit(null); }}>Cancel</button>` : null}
+        </form>
+      </div>` : data && !data.enabled ? html`<p className="hint">Memory is disabled in config.</p>` : null}
+      ${error ? html`<div className="error-banner">${error}</div>` : null}
+    </details>`;
+  }
+
   function Thinking(props) {
     var thinking = props.thinking || [];
     if (!thinking.length) return null;
@@ -1317,13 +1385,23 @@
         ${(job.ungrounded_numbers || []).length ? html`<div className="warn-note">
           These numbers appear in no tool result, so the model may have computed or invented them:
           ${" " + job.ungrounded_numbers.join(", ")}</div>` : null}
-        <div className="run-meta">
+        ${(job.memory_changes || []).map(function (change) {
+          var label = { add: "Remembered", update: "Updated memory", delete: "Forgot" }[change.op];
+          return html`<div key=${change.id} className="memory-note">
+            <span className="pill">${label}</span> ${change.after_text || change.before_text}
+            ${change.undone_at ? html`<span className="hint">undone</span>` : html`<button className="btn"
+              onClick=${function () { props.onUndoMemory(change.id); }}>Undo</button>`}
+          </div>`;
+        })}
+        ${(job.memory_notices || []).map(function (notice, i) { return html`<div key=${i} className="warn-note">${notice}</div>`; })}
+        ${job.restored ? html`<div className="run-meta">${job.model} · ${new Date(job.created_at).toLocaleString()}</div>`
+          : html`<div className="run-meta">
           ${job.model} · ${job.tool_mode} tool calls · ${(job.tool_calls || []).length} lookups · ${Math.round(job.elapsed_seconds || 0)}s
           ${(job.corrections || []).map(function (c, i) {
             return html`<span key=${i} className="pill warn" title=${c}>sent back once</span>`;
           })}
           ${job.stop_reason === "round_limit" ? html`<span className="pill warn">stopped at the round limit</span>` : null}
-        </div>
+        </div>`}
       </div>` : null}
       ${(job.proposals || []).map(function (p) {
         return html`<${ProposalCard} key=${p.id} proposal=${p} onUpdate=${props.onProposal}
@@ -1339,7 +1417,59 @@
     var qState = useState(""); var question = qState[0], setQuestion = qState[1];
     var jobState = useState(null); var job = jobState[0], setJob = jobState[1];
     var histState = useState([]); var history = histState[0], setHistory = histState[1];
+    var memoryState = useState(0); var memoryVersion = memoryState[0], setMemoryVersion = memoryState[1];
+    function refreshMemory() { setMemoryVersion(function (v) { return v + 1; }); }
+    function undoMemory(id) {
+      postJson("/api/memory/log/" + encodeURIComponent(id) + "/undo", {})
+        .then(function (undone) {
+          setHistory(function (runs) {
+            return runs.map(function (run) {
+              return Object.assign({}, run, { memory_changes: (run.memory_changes || []).map(function (c) {
+                return c.id === id ? undone : c;
+              }) });
+            });
+          });
+          refreshMemory();
+        })
+        .catch(function (err) { setError(String(err.message || err)); });
+    }
+    var convKey = "fl.analyst.conversation";
+    var storedConversation = useMemo(function () {
+      try { return window.sessionStorage.getItem(convKey); } catch (e) { return null; }
+    }, []);
+    var convState = useState(storedConversation || null);
+    var readyState = useState(storedConversation === ""); var conversationReady = readyState[0], setReady = readyState[1];
+    var conversationId = convState[0], setConversationId = convState[1];
+    var submitState = useState(false); var submitting = submitState[0], setSubmitting = submitState[1];
+    function selectConversation(id) {
+      setConversationId(id);
+      try {
+        // An empty selection preserves an explicitly started new conversation on reload.
+        window.sessionStorage.setItem(convKey, id || "");
+      } catch (e) {}  // Page state still works when browser storage is disabled.
+    }
     var errState = useState(null); var error = errState[0], setError = errState[1];
+
+    useEffect(function () {
+      if (storedConversation === "") return;
+      var alive = true;
+      // The report normally restarts at a new port. Recover from the ledger
+      // when this tab has no selection for that origin.
+      var url = "/api/analyst/conversation" + (storedConversation ? "?id=" + encodeURIComponent(storedConversation) : "");
+      fetch(url, { cache: "no-store" }).then(function (response) {
+        if (response.status === 404) return { conversation_id: null, turns: [] };
+        return jsonResponse(response);
+      }).then(function (payload) {
+        if (!alive) return;
+        selectConversation(payload.conversation_id);
+        setHistory(payload.turns.slice().reverse().map(function (turn) {
+          return Object.assign({}, turn, { status: "done", restored: true });
+        }));
+      }).catch(function (err) {
+        if (alive) setError("Could not restore the conversation: " + String(err.message || err));
+      }).finally(function () { if (alive) setReady(true); });
+      return function () { alive = false; };
+    }, []);
 
     useEffect(function () {
       fetch("/api/analyst/models", { cache: "no-store" })
@@ -1363,6 +1493,7 @@
             if (!alive) return;
             if (snap.status === "running") { setJob(snap); return; }
             setJob(null);
+            if ((snap.memory_changes || []).length) refreshMemory();
             setHistory(function (h) { return [snap].concat(h).slice(0, 10); });
           })
           .catch(function (e) { if (alive) { setError(String(e.message || e)); setJob(null); } });
@@ -1393,19 +1524,20 @@
       if (props.onChanged) props.onChanged();
     }
 
-    var busy = !!job;
+    var busy = !!job || submitting;
     function ask(text) {
       var q = String(text == null ? question : text).trim();
-      if (!q || busy) return;
+      if (!q || busy || !conversationReady) return;
       setError(null);
-      // Earlier answered turns, oldest first, so a follow-up such as "mark
-      // that day" can be resolved. The server keeps the last four.
-      var turns = history.filter(function (h) { return h.status === "done" && h.answer; })
-        .slice(0, 4).reverse()
-        .map(function (h) { return { question: h.question, answer: h.answer.slice(0, 6000) }; });
-      postJson("/api/analyst/ask", { question: q, model: model || null, history: turns })
-        .then(function (snapshot) { setJob(snapshot); setQuestion(""); })
-        .catch(function (e) { setError(String(e.message || e)); });
+      setSubmitting(true);
+      postJson("/api/analyst/ask", { question: q, model: model || null, conversation_id: conversationId })
+        .then(function (snapshot) {
+          selectConversation(snapshot.conversation_id);
+          setJob(snapshot);
+          setQuestion("");
+        })
+        .catch(function (e) { setError(String(e.message || e)); })
+        .finally(function () { setSubmitting(false); });
     }
 
     var unavailable = models && !models.available;
@@ -1414,11 +1546,11 @@
         <h2>
           <button type="button" className="fold-btn" aria-expanded=${!folded} onClick=${toggleFold}
             title=${folded ? "Show the analyst" : "Hide the analyst"}>${folded ? "+" : "-"}</button>
-          Ask the Analyst <span>// local model · every number checked against your data · changes need your approval</span>
+          Ask the Analyst <span>// local model · checked numbers · activity changes need your approval</span>
         </h2>
         ${!folded && models && models.models && models.models.length ? html`<div className="controls">
-          ${history.length && !busy ? html`<button type="button" className="btn" title="Forget earlier questions"
-            onClick=${function () { setHistory([]); setError(null); }}>New conversation</button>` : null}
+          ${conversationId && conversationReady && !busy ? html`<button type="button" className="btn" title="Start a new conversation"
+            onClick=${function () { selectConversation(null); setHistory([]); setError(null); }}>New conversation</button>` : null}
           <span className="hint">MODEL</span>
           <select className="date-select" value=${model} disabled=${busy} aria-label="Model"
             onChange=${function (ev) { setModel(ev.target.value); }}>
@@ -1432,15 +1564,15 @@
         The local model is not reachable${models.detail ? " (" + models.detail + ")" : ""}.
         Start Ollama and pull a model, e.g. ollama pull ${models.default || "qwen3.5:9b"}.</div>` : null}
       <form className="ask-row" onSubmit=${function (ev) { ev.preventDefault(); ask(); }}>
-        <textarea rows="2" value=${question} disabled=${busy || unavailable} maxLength="1000"
-          placeholder=${history.length
+        <textarea rows="2" value=${question} disabled=${busy || unavailable || !conversationReady} maxLength="1000"
+          placeholder=${conversationId
             ? "Follow up; the model sees your last answers, e.g. 把那天的 unknown 标成睡觉  (Ctrl+Enter to send)"
             : "Ask about your tracked time, e.g. 上周我的时间主要花在哪里？  (Ctrl+Enter to send)"}
           onChange=${function (ev) { setQuestion(ev.target.value); }}
           onKeyDown=${function (ev) { if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); ask(); } }}></textarea>
-        <button type="submit" className="btn on" disabled=${busy || unavailable || !question.trim()}>${busy ? "Working…" : "Ask"}</button>
+        <button type="submit" className="btn on" disabled=${busy || unavailable || !conversationReady || !question.trim()}>${busy ? "Working…" : "Ask"}</button>
       </form>
-      ${!busy && !history.length ? html`<div className="suggest">
+      ${conversationReady && !busy && !conversationId ? html`<div className="suggest">
         ${SUGGESTED_QUESTIONS.map(function (q) {
           return html`<button key=${q} type="button" className="chip" disabled=${unavailable}
             onClick=${function () { ask(q); }}>${q}</button>`;
@@ -1448,11 +1580,12 @@
       </div>` : null}
       ${error ? html`<div className="error-banner">${error}</div>` : null}
       ${job ? html`<${AnalystRun} job=${job} onDate=${props.onDate} dates=${props.dates}
-        onProposal=${updateProposal} onChanged=${props.onChanged} />` : null}
+        onProposal=${updateProposal} onUndoMemory=${undoMemory} onChanged=${props.onChanged} />` : null}
       ${history.map(function (h, i) {
         return html`<${AnalystRun} key=${h.id} job=${h} collapsed=${i > 0 || !!job}
-          onDate=${props.onDate} dates=${props.dates} onProposal=${updateProposal} onChanged=${props.onChanged} />`;
+          onDate=${props.onDate} dates=${props.dates} onProposal=${updateProposal} onUndoMemory=${undoMemory} onChanged=${props.onChanged} />`;
       })}
+      <${MemoryPanel} version=${memoryVersion} onChanged=${refreshMemory} />
       <${ChangeLog} refreshKey=${props.refreshKey} onUndone=${changeUndone} />
       </div>`}
     </section>`;
