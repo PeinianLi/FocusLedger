@@ -11,13 +11,10 @@ from dataclasses import replace
 from pathlib import Path
 
 import focusledger
-from focusledger.config import AppConfig, build_default_config, config_path, load_config
-from focusledger.services import mcp
+from focusledger.config import AppConfig, build_default_config, config_path, load_config, save_config
+from focusledger.services import mcp, mcp_audit
+from focusledger.services.mcp_privacy import LEVELS
 
-_TITLES_HELP = (
-    "Also return window titles and every site name. Off by default, because an MCP "
-    "client may send tool results to a cloud model."
-)
 _CLIENT_WARNING = (
     "Note: this gives the client's model read access to your tracked time. FocusLedger itself "
     "keeps everything on this machine, but a client that uses a cloud model sends each tool "
@@ -40,17 +37,65 @@ def register(subparsers) -> None:
     serve = sub.add_parser(
         "serve", help="Run the MCP server on stdin/stdout. An MCP client starts this for you."
     )
-    serve.add_argument("--include-titles", action="store_true", help=_TITLES_HELP)
     serve.set_defaults(func=cmd_serve)
 
     config = sub.add_parser(
         "config", help="Print the entry to paste into an MCP client's configuration."
     )
-    config.add_argument("--include-titles", action="store_true", help=_TITLES_HELP)
     config.set_defaults(func=cmd_config)
 
     tools = sub.add_parser("tools", help="List the tools served over MCP.")
     tools.set_defaults(func=cmd_tools)
+    for command in (serve, config, tools):
+        command.add_argument("--privacy", choices=LEVELS, help="Disclosure level (default: standard).")
+        command.add_argument("--include-titles", action="store_true", help="Legacy alias for --privacy full.")
+
+    block = sub.add_parser("block", help="Manage the MCP disclosure blocklist.")
+    actions = block.add_subparsers(dest="action", required=True)
+    actions.add_parser("list")
+    for action in ("add", "remove"):
+        actions.add_parser(action).add_argument("text")
+    block.set_defaults(func=cmd_block)
+
+    log = sub.add_parser("log", help="Read the local MCP tool-call audit log.")
+    log.add_argument("--limit", type=int, default=20)
+    log.add_argument("--json", action="store_true")
+    log.set_defaults(func=cmd_log)
+
+
+def _level(args):
+    if args.include_titles and args.privacy not in (None, "full"):
+        raise SystemExit("--include-titles conflicts with --privacy " + args.privacy)
+    return args.privacy or ("full" if args.include_titles else "standard")
+
+
+def cmd_block(args):
+    cfg = _serving_config()
+    items = list(cfg.mcp_blocklist)
+    if args.action == "list":
+        for item in items:
+            print(item)
+        return
+    text = args.text.strip()
+    if not text:
+        raise SystemExit("A nonempty blocklist term is required.")
+    if args.action == "add" and text.casefold() not in {term.casefold() for term in items}:
+        items.append(text)
+    elif args.action == "remove":
+        items = [term for term in items if term.casefold() != text.casefold()]
+    save_config(replace(cfg, mcp_blocklist=items))
+
+
+def cmd_log(args):
+    if args.limit < 0:
+        raise SystemExit("--limit must be nonnegative")
+    rows = mcp_audit.recent(_serving_config().data_dir, args.limit)
+    if args.json:
+        print(json.dumps(rows, indent=2, ensure_ascii=True))
+    else:
+        for row in rows:
+            print(f"{row['utc']}  {row['privacy']}  {row['tool']}  {row['response_bytes']} bytes  "
+                  f"{'error' if row['error'] else 'ok'}  {json.dumps(row['arguments'])}")
 
 
 def _say(text: str) -> None:
@@ -72,10 +117,14 @@ def _say(text: str) -> None:
 
 
 def cmd_serve(args: argparse.Namespace) -> None:
-    server = _build_server(args.include_titles)
-    titles = "included" if args.include_titles else "withheld"
+    level = _level(args)
+    server = _build_server(level)
+    titles = "included" if level == "full" else "withheld"
+    if level == "full":
+        _say("WARNING: Full privacy level sends window titles and all unblocked app names to the client. "
+             "A client using a cloud model can send these data off this machine.")
     _say(
-        f"FocusLedger MCP server: {len(mcp.READ_TOOLS)} read-only tools, window titles "
+        f"FocusLedger MCP server: {len(mcp.read_tools(level))} read-only tools, window titles "
         f"{titles}. Waiting for a client on stdin."
     )
     # From here on stdout carries protocol messages and nothing else, so
@@ -93,7 +142,7 @@ def cmd_serve(args: argparse.Namespace) -> None:
         _discard_unsent_output(printed_to)
 
 
-def _build_server(include_titles: bool) -> mcp.McpServer:
+def _build_server(privacy: str) -> mcp.McpServer:
     """A server for the configured ledger, or one that explains why there is none.
 
     The configuration is only read. Unlike other commands this one does not
@@ -102,7 +151,7 @@ def _build_server(include_titles: bool) -> mcp.McpServer:
     tool result instead of ending the process before it can say anything.
     """
     try:
-        return mcp.McpServer(_serving_config(), include_titles=include_titles)
+        return mcp.McpServer(_serving_config(), privacy=privacy)
     except (OSError, ValueError, KeyError, TypeError, OverflowError, RecursionError) as exc:
         # An unreadable file, malformed JSON, a missing key, a value of the
         # wrong type, a number too large to convert, absurdly deep nesting.
@@ -116,19 +165,18 @@ def _build_server(include_titles: bool) -> mcp.McpServer:
 
         return mcp.McpServer(
             build_default_config(_config_dir()),
-            include_titles=include_titles,
+            privacy=privacy,
             open_connection=unreadable,
         )
 
 
 def _serving_config() -> AppConfig:
     cfg = load_config()
-    if cfg.database_path.is_absolute():
-        return cfg
-    # A ledger first created with a relative FOCUSLEDGER_DATA_DIR has relative
-    # paths saved in config.json, which mean something else from the client's
-    # working directory. The database sits beside the configuration file.
-    return replace(cfg, database_path=_config_dir() / cfg.database_path.name)
+    # Relative paths saved on first use refer to the configuration directory,
+    # even if the MCP client launches us from another working directory.
+    root = cfg.data_dir if cfg.data_dir.is_absolute() else _config_dir()
+    database = cfg.database_path if cfg.database_path.is_absolute() else _config_dir() / cfg.database_path.name
+    return replace(cfg, data_dir=root, database_path=database)
 
 
 def _config_dir() -> Path:
@@ -154,9 +202,7 @@ def _discard_unsent_output(stream) -> None:
 
 
 def cmd_config(args: argparse.Namespace) -> None:
-    command = ["-m", "focusledger", "mcp", "serve"]
-    if args.include_titles:
-        command.append("--include-titles")
+    command = ["-m", "focusledger", "mcp", "serve", "--privacy", _level(args)]
     entry: dict[str, object] = {"command": sys.executable, "args": command}
     env = _launch_env()
     if env:
@@ -184,6 +230,6 @@ def _launch_env() -> dict[str, str]:
 
 
 def cmd_tools(args: argparse.Namespace) -> None:
-    for tool in mcp.tool_definitions():
+    for tool in mcp.tool_definitions(_level(args)):
         print(tool["name"])
         print(f"  {tool['description']}")

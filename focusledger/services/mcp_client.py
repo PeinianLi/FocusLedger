@@ -116,15 +116,13 @@ class McpClient:
         return self.call_tool(name, arguments)
 
 
-def start_server(data_dir: Path | str | None = None, include_titles: bool = False) -> McpClient:
+def start_server(data_dir: Path | str | None = None, privacy: str = "standard") -> McpClient:
     """Start ``focusledger mcp serve`` with this interpreter and connect to it.
 
     ``data_dir`` chooses the ledger the server reads; without it the server
     uses the one this process would.
     """
-    command = [sys.executable, "-m", "focusledger", "mcp", "serve"]
-    if include_titles:
-        command.append("--include-titles")
+    command = [sys.executable, "-m", "focusledger", "mcp", "serve", "--privacy", privacy]
     env = dict(os.environ)
     if data_dir is not None:
         env["FOCUSLEDGER_DATA_DIR"] = str(data_dir)

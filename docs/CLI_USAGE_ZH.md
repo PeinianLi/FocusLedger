@@ -594,27 +594,32 @@ python -m focusledger analyst bench --via-mcp                                # �
 
 ### 让其他客户端来问：MCP 服务
 
-`mcp serve` 通过 [Model Context Protocol](https://modelcontextprotocol.io) 提供 8 个活动查询工具。对话历史、记忆和内容检索仅供 FocusLedger 内部使用。这个命令不用手动运行，由客户端负责启动。
+生成 MCP 客户端配置时选择档位。客户端通过标准输入输出启动 FocusLedger，每次调用都以只读方式打开账本。档位在进程启动时确定。客户端若使用云端模型，可能把工具结果发给服务商，FocusLedger 无法分辨它用的是哪种模型。
+
+| 启动档位 | 活动名称与时间线 | 用户填写的文字 |
+|---|---|---|
+| `minimal`（5 个工具） | 提供分类时长、专注和工作日概况。省略应用和网站列表、时间线、按名查询和交付物工具。 | 省略离开标注。 |
+| `standard`（默认，8 个工具） | 点名内置浏览器、分类规则中的进程和内置网站。应用名忽略大小写、完整匹配。例如 `notes` 匹配 `Notes.app` 和 `Notes.exe`，`my-secret-notes.exe` 仍隐藏，其余时长合并到 `(other app)` 和 `(other site)`。时间线省略窗口标题。 | 提供离开的起止时间、稳定的交付物代号和待办数量。 |
+| `full`（8 个工具） | 提供黑名单外的应用和网站名。时间线带清洗后的窗口标题。 | 提供清洗后的离开标注、交付物名和待办标题。 |
 
 ```bash
-python -m focusledger mcp config                    # 打印要填进客户端配置的那一段
-python -m focusledger mcp config --include-titles   # 同上，但返回窗口标题
-python -m focusledger mcp tools                     # 列出对外提供的工具
+python -m focusledger mcp config --privacy standard
+python -m focusledger mcp tools --privacy minimal
+python -m focusledger mcp block add "private project"
+python -m focusledger mcp block list
+python -m focusledger mcp block remove "private project"
+python -m focusledger mcp log --limit 20 --json
 ```
 
-1. 运行 `mcp config`，把打印出来的 `mcpServers` 条目粘贴到客户端的 MCP 配置文件里。
-2. 重启客户端。它会启动 `python -m focusledger mcp serve`，通过标准输入输出与之通信。
-3. 在客户端里提问，例如"用 focusledger 对比我最近两周"。
+把生成的 `mcpServers` 条目粘贴进客户端配置。`--include-titles` 是 `--privacy full` 的旧写法。黑名单在所有档位按子串匹配，忽略大小写。被隐藏的名称仍计入总时长和各分类时长，按名查询为空也可能是因为名称被隐藏。分类本身仍可让人推断活动类型。
 
-需要知道的几点：
+`config.json` 中的 `mcp_max_days` 默认取最近 **30 个有记录的日子**，中间的空白日不占名额，设为 `0` 可查全部日期。每次调用的参数、客户端自报身份、档位、字节数、时间和结果状态记在本地 `mcp_audit.jsonl`。日志省略返回内容，达到 5 MiB 后轮转，保留一份备份。写日志失败时服务拒绝返回数据。用户可用 `"mcp_audit": false` 关闭记录。改配置后需重启 MCP 进程。
 
-- **可选，由你决定。** 你不亲手把配置加进某个客户端，就不会有任何东西对外提供。FocusLedger 自己把数据留在本机，但使用云端模型的客户端会把每一条工具结果发给对应的服务商，而服务端无法分辨对面是哪一种客户端；`mcp config` 输出配置时会提示这一点。除非你能接受，否则请只接入使用本地模型的客户端。
-- **只读。** 只提供 8 个查询工具。`mark_absent` 和 `correct_category` 在 MCP 下不存在，因为修改必须由你在 FocusLedger 里批准。数据库文件以 SQLite 的只读模式打开：和其他命令不同，`mcp serve` 不会创建数据目录和数据库，也不会升级数据库。还没有数据库时，先运行 `python -m focusledger init`；如果工具提示数据库需要升级，运行一次 `python -m focusledger status` 即可。如果 `config.json` 读不出来，服务仍会启动，并由工具说明这一情况。SQLite 可能在数据库旁边创建它自己的 `-wal` 和 `-shm` 伴随文件，任何读取 WAL 模式数据库的程序都会如此；数据库文件本身不会被改动。
-- **默认不返回窗口标题。** 和 `analyst ask` 不同，MCP 客户端可能把工具结果发给云端模型。应用名、类别、时间，以及你自己给 deliverable 和任务起的名字会返回。网站只有在内置的知名网站列表里（YouTube、GitHub 等）才显示名字；其余网站的名字是从窗口标题里读出来的，所以统一计入 `(other site)`，也无法按名字查到，因此 `app_usage` 搜不到结果并不说明某个网站没被用过。加上 `--include-titles` 后，`timeline` 工具会返回窗口标题，所有网站也都显示名字。
-- **数据始终最新。** 每次调用都重新读数据库，记录了新活动之后不需要重启服务。
-- **用本地模型实测过。** `analyst bench --via-mcp` 让评测集里的工具调用经由这个服务（独立进程）完成，而不是在进程内直接调用。`qwen3.5:9b` 这样跑 35 题全过（2026-11-14）；必须以提案收尾的两道题不在其中，因为从外部无法提出修改。调用写入类工具会得到 `Unknown tool`，带有预埋指令的窗口标题也到不了模型那里。
-- 如果 FocusLedger 是从源码目录运行、没有安装成包，打印出的条目会带上 `PYTHONPATH`，这样客户端从任何目录都能启动它。
-- 服务启动时向 stderr 输出一行状态；stdout 只用于协议消息。
+完整档在截取前 80 个字符前先清洗邮箱、网址路径和查询串、文件目录、长数字、疑似密钥和登录用户名。时间段的应用、网站或标题命中黑名单时，从标题推断的网站归入 `(other site)`。合并时间块从其余时间段中选取累计时长最长的标题，全被屏蔽时省略标题字段。命中黑名单的用户文字显示为 `[withheld]`。无固定格式的口令和 IP 地址仍可能出现。可执行文件路径、记忆、对话、检索和写入工具不对外提供。客户端无法用请求参数提高档位。
+
+`python -m focusledger analyst bench --via-mcp --mcp-privacy standard --language en` 通过独立的 MCP 进程运行该档位能回答的题。可改用 `minimal` 或 `full`，输出列出档位、排除题数和通过数。数据库需要已存在且版本匹配。可用 `focusledger init` 初始化或用 `focusledger status` 升级。SQLite 读取 WAL 数据库时可能创建自身的伴随文件。
+
+服务支持逐次请求的元数据，也支持旧协议的 `initialize` 握手。源码运行时，生成的配置会设置 `PYTHONPATH`。标准输出承载协议消息，启动提示写到 stderr。
 
 ## 14. 日报与明日计划
 

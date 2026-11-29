@@ -122,18 +122,28 @@ DeepSeek 最新的 V4 系列在 Ollama 上只有云端版本，会把你的活�
 
 ## 接入其他客户端：MCP
 
-`focusledger mcp serve` 通过 [Model Context Protocol](https://modelcontextprotocol.io) 提供 analyst 的 8 个查询工具，让桌面助手、编程 agent 这类 MCP 客户端用它们自己的模型来查询你记录的时间。
+生成 MCP 客户端配置时选择档位。客户端通过标准输入输出启动 FocusLedger，每次调用都以只读方式打开账本。档位在进程启动时确定。客户端若使用云端模型，可能把工具结果发给服务商，FocusLedger 无法分辨它用的是哪种模型。
+
+| 启动档位 | 活动名称与时间线 | 用户填写的文字 |
+|---|---|---|
+| `minimal`（5 个工具） | 提供分类时长、专注和工作日概况。省略应用和网站列表、时间线、按名查询和交付物工具。 | 省略离开标注。 |
+| `standard`（默认，8 个工具） | 点名内置列表里的应用（含浏览器）和网站。应用名忽略大小写、完整匹配，`wechat` 也匹配 `WeChat.exe` 和 `WeChat.app`，其余时长合并到 `(other app)` 和 `(other site)`。时间线省略窗口标题。 | 提供离开的起止时间、稳定的交付物代号和待办数量。 |
+| `full`（8 个工具） | 提供黑名单外的应用和网站名。时间线带清洗后的窗口标题。 | 提供清洗后的离开标注、交付物名和待办标题。 |
 
 ```bash
-python -m focusledger mcp config   # 打印一段配置，粘贴到客户端的配置文件里
-python -m focusledger mcp tools    # 列出对外提供的工具
+python -m focusledger mcp config --privacy standard
+python -m focusledger mcp tools --privacy minimal
+python -m focusledger mcp block add "private project"
+python -m focusledger mcp block list
+python -m focusledger mcp block remove "private project"
+python -m focusledger mcp log --limit 20 --json
 ```
 
-- **可选，由你决定。** 你不亲手把配置加进某个客户端，就不会有任何东西对外提供。FocusLedger 自己把数据留在本机，但使用云端模型的客户端会把每一条工具结果发给对应的服务商，而服务端无法分辨对面是哪一种客户端；`mcp config` 输出配置时会提示这一点。除非你能接受，否则请只接入使用本地模型的客户端。
-- **只读。** 两个提议修改的工具不对外提供：修改需要你在 FocusLedger 里批准，不能由外部客户端的模型代你决定。数据库文件以 SQLite 的只读模式打开，所以这个服务既不会创建数据库、也不会升级它或改动任何一行；如果还没有数据库，或者数据库需要升级，工具会直接说明。（SQLite 仍可能在数据库旁边创建它自己的 `-wal` 和 `-shm` 伴随文件，任何读取 WAL 模式数据库的程序都会如此；数据库文件本身不会被改动。）
-- **默认不返回窗口标题**，除非启动时加上 `--include-titles`。FocusLedger 自己从不向云端模型发送数据，但 MCP 客户端可能会；窗口标题是这些工具返回的内容里最私密的部分。从标题里读出来的内容同样如此：只有内置的知名网站列表里的网站才会显示名字，其余网站一律计入 `(other site)`，因为在没有浏览器扩展的情况下，网站名本身就是标题里的一段文字。
-- **无状态。** 每次调用都重新打开数据库、从头计算，所以长期运行的服务读到的始终是最新数据。同时支持 2026-07-28 版协议（每个请求自带元数据，以及 `server/discover`）和此前各版本的 `initialize` 握手，只用到标准库。
-- **用本地模型实测过。** `analyst bench --via-mcp` 让评测集里的工具调用经由这个服务（独立进程）完成，而不是在进程内直接调用。`qwen3.5:9b` 这样跑 35 题全过（2026-11-14）；必须以提案收尾的两道题不在其中，因为从外部无法提出修改。调用写入类工具会得到 `Unknown tool`，带有预埋指令的窗口标题也到不了模型那里。
+把生成的 `mcpServers` 条目粘贴进客户端配置。`--include-titles` 是 `--privacy full` 的旧写法。黑名单在所有档位按子串匹配，忽略大小写。时间段的应用、网站或标题命中黑名单时，窗口标题会隐藏，从中推断的网站归入 `(other site)`。被隐藏的名称仍计入总时长和各分类时长，按名查询为空也可能是因为名称被隐藏。分类本身仍可让人推断活动类型。
+
+`config.json` 中的 `mcp_max_days` 默认取最近 **30 个有记录的日子**，中间的空白日不占名额，设为 `0` 可查全部日期。每次调用的参数、客户端自报身份、档位、字节数、时间和结果状态记在本地 `mcp_audit.jsonl`。日志省略返回内容，达到 5 MiB 后轮转，保留一份备份。写日志失败时服务拒绝返回数据。用户可用 `"mcp_audit": false` 关闭记录。改配置后需重启 MCP 进程。
+
+记忆、对话、内容检索和写入仍限于 FocusLedger 内部。文字清洗、审计设置和分档评测见 [CLI 手册](docs/CLI_USAGE_ZH.md)。
 
 ## 实时报告
 

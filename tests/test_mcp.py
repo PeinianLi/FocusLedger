@@ -187,7 +187,10 @@ class PerRequestMetadataTests(McpFixture):
                 mock.patch.dict(analyst.TOOLS_BY_NAME, {private.name: private}):
             fresh = runpy.run_path(mcp.__file__)
         self.assertEqual(fresh["tool_definitions"](), mcp.tool_definitions())
-        self.assertNotIn(private.name, fresh["_READ_TOOLS_BY_NAME"])
+        for level in ("minimal", "standard", "full"):
+            server = fresh["McpServer"](self.config, level)
+            result = server.handle_message(request("tools/call", name=private.name))
+            self.assertEqual(result["error"]["code"], mcp.INVALID_PARAMS)
 
     def test_tool_call_returns_the_same_figures_as_text_and_structure(self) -> None:
         result = self.call("list_days")
@@ -339,8 +342,8 @@ class ReadOnlyTests(McpFixture):
         self.assertTrue(result["isError"])
         self.assertIn("focusledger init", result["content"][0]["text"])
         self.assertNotIn(str(nowhere), json.dumps(result))
-        self.assertFalse(nowhere.exists())
-        self.assertFalse(nowhere.parent.exists())
+        self.assertEqual({p.name for p in nowhere.iterdir()}, {"mcp_audit.jsonl", "mcp_audit.jsonl.lock"})
+        self.assertFalse((nowhere / "focusledger.sqlite3").exists())
 
     def test_an_outdated_database_is_reported_and_not_upgraded(self) -> None:
         self.conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION - 1}")
@@ -435,8 +438,9 @@ class ReadOnlyTests(McpFixture):
                 self.assertFalse(self.call(name, server, **arguments)["isError"])
 
             self.assertEqual(hashlib.sha256(config.database_path.read_bytes()).hexdigest(), before)
-            # SQLite's own companions for a WAL database are the only things that may appear.
-            allowed = {"focusledger.sqlite3", "focusledger.sqlite3-wal", "focusledger.sqlite3-shm"}
+            # Only SQLite's WAL companions and the local audit files may appear.
+            allowed = {"focusledger.sqlite3", "focusledger.sqlite3-wal", "focusledger.sqlite3-shm",
+                       "mcp_audit.jsonl", "mcp_audit.jsonl.lock"}
             self.assertLessEqual({p.name for p in Path(folder).iterdir()}, allowed)
 
     def test_closing_the_reader_does_not_write_the_log_back_into_the_database(self) -> None:
@@ -505,9 +509,11 @@ class WindowTitleTests(McpFixture):
                 self.assertEqual(self.call("app_usage", query=query)["structuredContent"]["matches"], [])
         names = {row["name"] for row in self.call("app_usage", query=".")["structuredContent"]["matches"]}
         self.assertEqual(names, {"Code.exe", "微信.exe", "chrome.exe", "youtube.com"})
+        full_names = self.call("app_usage", mcp.McpServer(self.config, "full"), query=".")["structuredContent"]
+        self.assertTrue({"Code.exe", "微信.exe", "chrome.exe", "youtube.com"} <= {r["name"] for r in full_names["matches"]})
 
     def test_titles_and_every_site_are_returned_when_asked_for(self) -> None:
-        server = mcp.McpServer(self.config, include_titles=True)
+        server = mcp.McpServer(self.config, privacy="full")
         blocks = self.call("timeline", server, date=DAY, min_minutes="1")["structuredContent"]["blocks"]
         self.assertIn("main.py - secret-project", [block["main_title"] for block in blocks])
         sites = {row["site"] for row in self.call("day_summary", server, date=DAY)["structuredContent"]["top_sites"]}
@@ -531,7 +537,7 @@ class WindowTitleTests(McpFixture):
         self.assertIn(analyst.OTHER_SITE, self.ok(request("server/discover"))["instructions"])
         self.assertIn(analyst.OTHER_SITE, self.initialize("2025-11-25")["instructions"])
 
-        server = mcp.McpServer(self.config, include_titles=True)
+        server = mcp.McpServer(self.config, privacy="full")
         told = json.dumps([self.ok(request("tools/list"), server), self.ok(request("server/discover"), server)])
         self.assertNotIn(analyst.OTHER_SITE, told)
         self.assertNotIn("withh", told)
@@ -549,7 +555,7 @@ class WindowTitleTests(McpFixture):
                 one = self.call("app_usage", query="narwhalcorp", **limits)["structuredContent"]
                 other = self.call("app_usage", query="zzzz-never-used", **limits)["structuredContent"]
                 self.assertEqual({**one, "query": ""}, {**other, "query": ""})
-        with_titles = mcp.McpServer(self.config, include_titles=True)
+        with_titles = mcp.McpServer(self.config, privacy="full")
         unhidden = self.call("app_usage", with_titles, query="zzzz-never-used")["structuredContent"]
         self.assertTrue(unhidden["note"].startswith("No app or site name contains this text"))
 
@@ -697,6 +703,7 @@ class TransportTests(McpFixture):
         self.assertEqual(call["id"], 7)
 
     def test_non_ascii_names_arrive_intact(self) -> None:
+        self.server = mcp.McpServer(self.config, "full")
         (reply,) = self.serve(self.line(request("tools/call", name="app_usage", arguments={"query": "微信"})))
         result = json.loads(reply)["result"]
         self.assertFalse(result["isError"])
@@ -719,6 +726,7 @@ class TransportTests(McpFixture):
         self.assertEqual(json.loads(second)["id"], 2)
 
     def test_unicode_line_breaks_in_data_stay_inside_one_message(self) -> None:
+        self.server = mcp.McpServer(self.config, "full")
         record(self.conn, datetime(2026, 7, 20, 12, 0, tzinfo=timezone.utc), 60,
                "odd\u2028na\u0085me\u2029.exe", "title")
         (reply,) = self.serve(self.line(request("tools/call", name="app_usage", arguments={"query": "odd"})))
@@ -813,8 +821,10 @@ class CommandTests(unittest.TestCase):
         self.assertIn("main.py - secret-project", sent)
         self.assertIn("narwhalcorp-internal.com", sent)
         self.assertIn("window titles included", stderr)
+        self.assertIn("WARNING", stderr)
+        self.assertIn("cloud model", stderr)
 
-    def test_server_process_creates_nothing_when_there_is_no_ledger(self) -> None:
+    def test_server_process_creates_only_the_audit_files_when_there_is_no_ledger(self) -> None:
         replies, _ = self.run_server(messages=(
             request("tools/list", 1),
             request("tools/call", 2, name="list_days"),
@@ -822,7 +832,7 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(len(replies[0]["result"]["tools"]), 8)
         self.assertTrue(replies[1]["result"]["isError"])
         self.assertIn("focusledger init", replies[1]["result"]["content"][0]["text"])
-        self.assertFalse(self.data_dir.exists())
+        self.assertEqual({p.name for p in self.data_dir.iterdir()}, {"mcp_audit.jsonl", "mcp_audit.jsonl.lock"})
 
     def test_stray_prints_go_to_stderr_not_into_the_protocol(self) -> None:
         class Stream:
@@ -865,7 +875,7 @@ class CommandTests(unittest.TestCase):
         self.seed_ledger()
         entry = self.print_config(data_dir=str(self.data_dir), cwd=REPO_ROOT)
         self.assertEqual(entry["command"], sys.executable)
-        self.assertEqual(entry["args"], ["-m", "focusledger", "mcp", "serve"])
+        self.assertEqual(entry["args"], ["-m", "focusledger", "mcp", "serve", "--privacy", "standard"])
         self.assertEqual(entry["env"]["FOCUSLEDGER_DATA_DIR"], os.path.abspath(self.data_dir))
 
         elsewhere = Path(self._tmp.name) / "client"
@@ -937,7 +947,8 @@ class CommandTests(unittest.TestCase):
                 self.assertNotIn(str(self.data_dir), json.dumps(replies))
                 self.assertIn("configuration could not be read", stderr)
                 self.assertNotIn("Traceback", stderr)
-                self.assertEqual([p.name for p in self.data_dir.iterdir()], ["config.json"])
+                self.assertEqual({p.name for p in self.data_dir.iterdir()},
+                                 {"config.json", "mcp_audit.jsonl", "mcp_audit.jsonl.lock"})
 
     def test_a_configuration_that_cannot_be_opened_is_reported_too(self) -> None:
         (self.data_dir / "config.json").mkdir(parents=True)  # a directory where the file should be
@@ -1005,7 +1016,7 @@ class CommandTests(unittest.TestCase):
 
     def test_config_carries_the_titles_flag(self) -> None:
         entry = self.print_config("--include-titles", data_dir=str(self.data_dir), cwd=REPO_ROOT)
-        self.assertEqual(entry["args"], ["-m", "focusledger", "mcp", "serve", "--include-titles"])
+        self.assertEqual(entry["args"], ["-m", "focusledger", "mcp", "serve", "--privacy", "full"])
 
 
 if __name__ == "__main__":

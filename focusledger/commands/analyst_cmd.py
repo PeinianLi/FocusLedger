@@ -12,12 +12,13 @@ from dataclasses import replace
 from pathlib import Path
 
 from focusledger.cli_support import ensure_initialized
-from focusledger.config import build_default_config, load_config
+from focusledger.config import build_default_config, load_config, save_config
 from focusledger.db.connection import connect
 from focusledger.db.migrations import apply_migrations
 from focusledger.services import analyst, bench, bench_retrieval, changes, conversations, memory
 from focusledger.services import llm as llm_service
 from focusledger.services import mcp_client, search
+from focusledger.services.mcp_privacy import LEVELS
 
 
 def register(subparsers) -> None:
@@ -106,6 +107,8 @@ def register(subparsers) -> None:
     )
     benchmark.add_argument("--list", action="store_true",
                            help="Print the cases with their checks and reference solutions; no model is run.")
+    benchmark.add_argument("--mcp-privacy", choices=LEVELS, default="standard",
+                           help="Disclosure level for --via-mcp (default: standard).")
     benchmark.add_argument("--out", help="Write every transcript and grade to this JSON file.")
     benchmark.add_argument(
         "--via-mcp", action="store_true",
@@ -449,6 +452,8 @@ def cmd_bench(args: argparse.Namespace) -> None:
         args.seed = args.seed if args.real else int(saved["seed"])
         args.language = str(saved["language"])
         args.repeat = int(saved.get("repeat") or 1)
+        args.via_mcp = bool(saved.get("via_mcp"))
+        args.mcp_privacy = saved.get("mcp_privacy") or "standard"
     cfg = ensure_initialized() if args.real else load_config()
     language = args.language or ("zh" if str(getattr(cfg, "language", "en")).startswith("zh") else "en")
     with tempfile.TemporaryDirectory() as scratch:
@@ -471,11 +476,22 @@ def cmd_bench(args: argparse.Namespace) -> None:
                 apply_migrations(conn)
                 print(f"Building the synthetic ledger (seed {args.seed}) ...", file=sys.stderr, flush=True)
                 fixtures = bench.build_synthetic_ledger(conn, args.seed)
-            cases = bench.build_cases(conn, run_cfg, fixtures)
+            bounded = args.via_mcp and (not saved or bool(saved.get("mcp_privacy")))
+            cases = bench.build_cases(conn, run_cfg, fixtures, max_days=run_cfg.mcp_max_days if bounded else 0)
             if args.category:
                 cases = [case for case in cases if case.category in args.category]
             if args.via_mcp and not saved:
-                cases = bench.served_over_mcp(cases)
+                total = len(cases)
+                cases = bench.served_over_mcp(cases, args.mcp_privacy, run_cfg)
+                print(f"MCP {args.mcp_privacy}: {len(cases)} answerable, {total - len(cases)} excluded.")
+                if total and not cases:
+                    print("0 case(s).")
+                    if args.out:
+                        Path(args.out).write_text(json.dumps({
+                            "language": language, "seed": None if args.real else args.seed, "repeat": args.repeat,
+                            "via_mcp": True, "mcp_privacy": args.mcp_privacy, "summary": [], "rows": [],
+                        }), encoding="utf-8")
+                    return
             if args.limit is not None:
                 cases = cases[: max(0, args.limit)]
             if not cases:
@@ -502,13 +518,19 @@ def cmd_bench(args: argparse.Namespace) -> None:
             elif args.via_mcp:
                 # The data has to be on disk for another process to read it.
                 conn.commit()
-                with mcp_client.start_server(None if args.real else run_cfg.data_dir) as client:
-                    served = [tool["name"] for tool in client.list_tools()]
+                if not args.real:
+                    save_config(run_cfg)
+                with mcp_client.start_server(None if args.real else run_cfg.data_dir, args.mcp_privacy) as client:
+                    public_tools = tuple(replace(analyst.TOOLS_BY_NAME[t["name"]], description=t["description"],
+                                                 parameters=t["inputSchema"]) for t in client.list_tools())
+                    instructions = client.result("server/discover")["instructions"]
+                    served = [tool.name for tool in public_tools]
                     print(f"(tools reached through the MCP server, which serves {len(served)}: "
                           f"{', '.join(served)})", file=sys.stderr, flush=True)
                     rows = bench.run_bench(conn, run_cfg, models, cases, language=language,
                                            repeat=args.repeat, on_row=_print_bench_row,
-                                           execute=client.run_tool, **_options(args))
+                                           execute=client.run_tool, public_tools=public_tools,
+                                           public_instructions=instructions, **_options(args))
             else:
                 rows = bench.run_bench(conn, run_cfg, models, cases, language=language,
                                        repeat=args.repeat, on_row=_print_bench_row, **_options(args))
@@ -522,6 +544,7 @@ def cmd_bench(args: argparse.Namespace) -> None:
             json.dumps(
                 {"language": language, "seed": None if args.real else args.seed, "repeat": args.repeat,
                  "via_mcp": bool(args.via_mcp),
+                 "mcp_privacy": args.mcp_privacy if args.via_mcp else None,
                  "summary": summaries, "rows": [row.to_json_dict() for row in rows]},
                 ensure_ascii=False, indent=2,
             ),

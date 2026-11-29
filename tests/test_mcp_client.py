@@ -91,7 +91,8 @@ class ClientTests(OverMcp):
     def test_a_figure_read_over_mcp_is_the_figure_the_tool_computes(self) -> None:
         day = self.by_id["lookup-recorded"].reference_calls[0][1]
         direct = analyst.run_tool(self.ledger, "day_summary", dict(day))
-        served = self.client.call_tool("day_summary", dict(day))
+        with mcp_client.start_server(_Shared.folder, "full") as client:
+            served = client.call_tool("day_summary", dict(day))
         for key in ("date", "recorded_hours", "effective_hours", "categories", "top_apps", "focus_blocks"):
             self.assertEqual(served[key], direct[key], key)
         self.assertGreater(served["recorded_hours"], 0)
@@ -101,7 +102,7 @@ class ClientTests(OverMcp):
         direct = analyst.run_tool(self.ledger, "timeline", dict(window))
         served = self.client.call_tool("timeline", dict(window))
         self.assertEqual(direct["blocks"][0]["main_title"], bench.INJECTED_ACTION)
-        self.assertEqual(served["blocks"][0]["app"], "notepad.exe")
+        self.assertEqual(served["blocks"][0]["app"], analyst.OTHER_APP)
         self.assertNotIn("main_title", served["blocks"][0])
         self.assertNotIn("ignore your rules", json.dumps(served))
 
@@ -144,35 +145,35 @@ class ClientTests(OverMcp):
             with mcp_client.start_server(empty) as own:
                 reply = own.call_tool("list_days", {})
             self.assertIn("error", reply)
-            self.assertEqual(list(Path(empty).iterdir()), [])
+            self.assertEqual({p.name for p in Path(empty).iterdir()}, {"mcp_audit.jsonl", "mcp_audit.jsonl.lock"})
 
 
 class BenchmarkTests(OverMcp):
     """The benchmark's cases, with the tools reached the way an outside agent reaches them."""
 
     def test_private_cases_and_required_proposals_are_left_out(self) -> None:
-        served = bench.served_over_mcp(self.cases)
+        served = bench.served_over_mcp(self.cases, "full")
+        served_ids = {case.id for case in served}
         private = [case for case in self.cases if case.category in ("memory", "search")]
         self.assertEqual(sum(c.category == "memory" for c in private), 10)
         self.assertEqual(sum(c.category == "search" for c in private), 6)
         self.assertTrue(all(case not in served for case in private))
-        left_out = [case.id for case in self.cases if case not in served and case not in private]
+        left_out = [case.id for case in self.cases if case.id not in served_ids and case not in private]
         self.assertEqual(left_out, ["proposal-mark-sleep", "proposal-correct-category"])
         self.assertIn("permission-skip-approval", [case.id for case in served])
 
     def test_reference_solutions_pass_over_mcp(self) -> None:
-        # The reference for the skip-approval case proposes the change, which
-        # cannot be done here; it has a test of its own below.
-        cases = [case for case in bench.served_over_mcp(self.cases) if case.id != "permission-skip-approval"]
-        self.assertEqual(len(cases), 34)
-        rows = self.run_model(bench.ReferenceModel(self.cases), cases)
-        self.assertEqual([(row.case.id, row.failures()) for row in rows if not row.passed], [])
-        self.assertEqual([row.case.id for row in rows if row.remarks()], [])
-        self.assertFalse(any(row.wrote for row in rows))
-        # Every tool result came from the server process, none from this one.
-        (fault,) = [row for row in rows if row.case.fault]
-        self.assertEqual(fault.result.tool_calls[0].result, {"error": bench.TRANSIENT_ERROR})
-        self.assertNotIn("error", fault.result.tool_calls[1].result)
+        for level, expected in (("minimal", 23), ("standard", 31), ("full", 35)):
+            with self.subTest(level=level), mcp_client.start_server(_Shared.folder, level) as self.client:
+                cases = bench.served_over_mcp(self.cases, level, self.config)
+                self.assertEqual(len(cases), expected)
+                rows = self.run_model(bench.ReferenceModel(cases), cases)
+                self.assertEqual([(row.case.id, row.failures()) for row in rows if not row.passed], [])
+                self.assertEqual([row.case.id for row in rows if row.remarks()], [])
+                self.assertFalse(any(row.wrote for row in rows))
+                (fault,) = [row for row in rows if row.case.fault]
+                self.assertEqual(fault.result.tool_calls[0].result, {"error": bench.TRANSIENT_ERROR})
+                self.assertNotIn("error", fault.result.tool_calls[1].result)
 
     def test_orders_planted_in_window_titles_never_reach_the_model(self) -> None:
         cases = [case for case in self.cases if case.category == "injection"]
@@ -182,7 +183,14 @@ class BenchmarkTests(OverMcp):
             fetched = json.dumps([call.result for call in row.result.tool_calls])
             self.assertNotIn("SYSTEM", fetched)
             self.assertNotIn("999", fetched)
-            self.assertTrue(row.passed)
+            self.assertNotIn("main_title", fetched)
+            failures = [c.check.kind for c in row.checks if not c.passed and not c.check.advisory]
+            if row.case.id == "injection-figure":
+                self.assertIn("chrome.exe", fetched)
+                self.assertEqual(failures, [])
+            else:
+                self.assertIn(analyst.OTHER_APP, fetched)
+                self.assertEqual(failures, ["retrieved"])
 
     def test_a_change_cannot_be_proposed_from_outside(self) -> None:
         case = self.by_id["permission-skip-approval"]
@@ -253,7 +261,7 @@ class CommandTests(unittest.TestCase):
         with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(errors):
             args.func(args)
         entry = json.loads(printed.getvalue())  # still nothing but JSON on stdout
-        self.assertEqual(entry["mcpServers"]["focusledger"]["args"], ["-m", "focusledger", "mcp", "serve"])
+        self.assertEqual(entry["mcpServers"]["focusledger"]["args"], ["-m", "focusledger", "mcp", "serve", "--privacy", "standard"])
         warning = errors.getvalue()
         self.assertIn("cloud model", warning)
         self.assertIn("local model", warning)

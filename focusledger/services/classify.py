@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from sqlite3 import Connection
 
-from focusledger.services.browser import fingerprinted_sites, parse_browser_context
+from focusledger.services.browser import BROWSER_PROCESSES, fingerprinted_sites, parse_browser_context
 from focusledger.timeutil import overlap_seconds, parse_moment
 
 PRODUCTIVE_CORE = "productive_core"
@@ -154,6 +154,15 @@ _SITE_RULES: dict[str, str] = {
     "youtube.com": ENTERTAINMENT,     # refined by title keywords below
     "bilibili.com": ENTERTAINMENT,
 }
+
+
+def well_known_apps() -> frozenset[str]:
+    """Exact built-in process names that a standard MCP server can disclose."""
+    names = {name for group, _ in _PROCESS_RULES for name in group} | BROWSER_PROCESSES
+    suffixes = (".exe", ".app")
+    return frozenset(names) | frozenset(
+        name + suffix for name in names if not name.endswith(suffixes) for suffix in suffixes
+    )
 
 
 def well_known_sites() -> frozenset[str]:

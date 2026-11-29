@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import os
 import uuid
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 
@@ -51,6 +51,10 @@ class AppConfig:
     llm_analyst_model: str
     memory_enabled: bool = True
     llm_embedding_model: str = "qwen3-embedding:0.6b"
+
+    mcp_blocklist: list[str] = field(default_factory=list)
+    mcp_max_days: int = 30
+    mcp_audit: bool = True
 
     def to_json_dict(self) -> dict[str, object]:
         data = asdict(self)
@@ -132,6 +136,13 @@ def load_config() -> AppConfig:
     cfg = build_default_config(data_dir)
     merged = cfg.to_json_dict()
     merged.update(raw)
+    blocked = merged["mcp_blocklist"]
+    if not isinstance(blocked, list) or not all(isinstance(s, str) and s.strip() for s in blocked):
+        raise ValueError("mcp_blocklist must be a list of nonempty strings")
+    if type(merged["mcp_max_days"]) is not int or merged["mcp_max_days"] < 0:
+        raise ValueError("mcp_max_days must be a nonnegative integer")
+    if type(merged["mcp_audit"]) is not bool:
+        raise ValueError("mcp_audit must be true or false")
     return AppConfig(
         data_dir=Path(str(merged["data_dir"])),
         database_path=Path(str(merged["database_path"])),
@@ -164,6 +175,9 @@ def load_config() -> AppConfig:
         llm_model=str(merged["llm_model"]),
         llm_timeout_seconds=int(merged["llm_timeout_seconds"]),
         llm_analyst_model=str(merged["llm_analyst_model"]),
+        mcp_blocklist=blocked,
+        mcp_max_days=merged["mcp_max_days"],
+        mcp_audit=merged["mcp_audit"],
         memory_enabled=bool(merged["memory_enabled"]),
         llm_embedding_model=str(merged["llm_embedding_model"]),
     )

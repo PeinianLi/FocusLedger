@@ -122,18 +122,28 @@ On that suite the default model also passed 37/37 in Chinese and 111/111 over th
 
 ## Other clients: MCP
 
-`focusledger mcp serve` exposes the analyst's eight read tools over the [Model Context Protocol](https://modelcontextprotocol.io), so an MCP client such as a desktop assistant or a coding agent can ask about your tracked time with its own model.
+Choose the disclosure level when generating the entry for your MCP client. The client launches FocusLedger over stdin/stdout. Each call opens the ledger read-only. The process keeps its startup policy until restarted. A client using a cloud model may send the results to its provider. FocusLedger cannot tell which model the client uses.
+
+| Startup level | Activity names and timeline | User-written text |
+|---|---|---|
+| `minimal` (5 tools) | Category totals, focus and workday measures. App and site lists, timeline, name lookup and deliverables are omitted. | Absence annotations are omitted. |
+| `standard` (default, 8 tools) | Names from the built-in app and site lists, including browsers. App names match exactly, ignoring case. An entry such as `wechat` also covers `WeChat.exe` and `WeChat.app`. Other time is grouped under `(other app)` and `(other site)`. Timeline blocks omit window titles. | Absence times, stable deliverable aliases and open task counts. |
+| `full` (8 tools) | All unblocked app and site names. Timeline includes cleaned window titles. | Cleaned absence labels, deliverable names and task titles. |
 
 ```bash
-python -m focusledger mcp config   # prints the entry to paste into the client's configuration
-python -m focusledger mcp tools    # lists what is served
+python -m focusledger mcp config --privacy standard
+python -m focusledger mcp tools --privacy minimal
+python -m focusledger mcp block add "private project"
+python -m focusledger mcp block list
+python -m focusledger mcp block remove "private project"
+python -m focusledger mcp log --limit 20 --json
 ```
 
-- **Optional, and your decision.** Nothing is served until you add the entry to a client yourself. FocusLedger keeps your data on this machine, but a client that uses a cloud model sends every tool result to that provider, and the server cannot tell which kind of client it is talking to; `mcp config` says so when it prints the entry. Connect a client that runs a local model unless you accept that.
-- **Read-only.** The two proposal tools are not served: a change needs your approval inside FocusLedger, and an outside client's model must not be the one to give it. The database file is opened in SQLite's read-only mode, so the server cannot create it, upgrade it or change a row; if there is no ledger yet, or it needs an upgrade, the tools say so instead. (SQLite may still create its own `-wal` and `-shm` companion files beside the database, as any reader of a WAL database does; the database file is never modified.)
-- **Window titles are withheld** unless you start the server with `--include-titles`. FocusLedger never sends data to a cloud model on its own, but an MCP client may, and titles are the most personal thing the tools return. That covers what is read out of a title as well: a site is named only if it is on the built-in list of well-known sites, and every other site is counted as `(other site)`, because without a browser extension a site name is a piece of title text.
-- **Stateless.** Every call opens the database and computes from scratch, so a long-running server always sees current data. It speaks the 2026-07-28 revision (per-request metadata and `server/discover`) as well as the `initialize` handshake of the revisions before it, using only the standard library.
-- **Tried with a local model.** `analyst bench --via-mcp` runs the benchmark with the tools reached through this server, in a separate process, instead of in-process. `qwen3.5:9b` passes 35 of 35 that way (2026-11-14); the two cases that must end in a proposal are left out, because nothing can be proposed from outside. A call to a write tool comes back as `Unknown tool`, and the window titles that carry planted instructions never reach the model.
+Paste the generated `mcpServers` entry into the client's configuration. `--include-titles` is the legacy spelling of `--privacy full`. Each blocklist entry matches a case-insensitive substring at every level. When a segment’s app, site or title is blocked, its title is withheld and any site inferred from it is grouped under `(other site)`. Hidden names still contribute to time and category totals. An empty name search can mean the name was hidden. A category can still reveal the kind of activity.
+
+In `config.json`, `mcp_max_days` defaults to 30 **recorded days** across gaps (`0` allows all dates). Each call writes its arguments, client identity if supplied, level, byte count, time and outcome to local `mcp_audit.jsonl`. This log contains no response content. It rotates at 5 MiB and retains one backup. If logging fails, the server withholds the result. The user can explicitly disable logging with `"mcp_audit": false`. Restart the MCP process after changing its configuration.
+
+Memory, conversations, content search and writes remain private to FocusLedger. See the [CLI guide](docs/CLI_USAGE.md) for text cleaning, audit settings and per-level benchmarking.
 
 ## Live report
 
