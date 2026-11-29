@@ -10,6 +10,10 @@ The SQLite ledger and editable Markdown memories stay on your machine. The repor
 
 FocusLedger is the foundation of **Fole**, a planned personal assistant that spans a user's devices. See the [project proposal](docs/PROJECT_PROPOSAL.md) and [development phases](docs/DEVELOPMENT_PHASES.md).
 
+![FocusLedger live report](docs/images/report.png)
+
+<sub>Screenshot uses synthetic data.</sub>
+
 ## What it does today
 
 | Area | What you get |
@@ -48,6 +52,29 @@ The full command reference is in [docs/CLI_USAGE.md](docs/CLI_USAGE.md) ([中文
 
 ## How it works
 
+```mermaid
+flowchart TD
+    subgraph local["On your machine"]
+        agent["Background agent<br/>Foreground window<br/>and idle time every second"]
+        raw["SQLite · raw samples<br/>Default: 7 local dates"]
+        archive["Archived segments<br/>Long-term storage"]
+        stats["Attention and categories<br/>Time per deliverable"]
+        cli["CLI"]
+        report["Live report<br/>127.0.0.1"]
+        analyst["Analyst<br/>Local Ollama model"]
+        mcp["MCP server<br/>Optional · read-only"]
+        agent --> raw
+        raw -->|Older days| archive
+        raw --> stats
+        archive --> stats
+        stats --> cli
+        stats --> report
+        stats --> analyst
+        stats --> mcp
+    end
+    mcp -->|Titles withheld by default| client["External MCP client"]
+```
+
 ```text
 agent samples the foreground window and idle seconds every second
 → raw samples and heartbeats are written to SQLite
@@ -78,6 +105,21 @@ When input returns after a long silence, the whole silence is reclassified as `h
 
 `focusledger analyst` and the **Ask the Analyst** panel let a local model answer questions such as "which hours am I most focused?" or "how did this week compare with the last?".
 
+```mermaid
+flowchart TD
+    question["Your question"] --> context["Selected memory<br/>Up to four prior Q&A turns"]
+    context --> model["Local model"]
+    model -->|Query| tools["8 ledger tools<br/>and local text search"]
+    tools -->|Results| model
+    model -->|Draft| check["Check numbers against<br/>tool results and context"]
+    check -->|Request a rewrite| model
+    check --> answer["Final answer<br/>Flag unsupported numbers"]
+    model -->|Propose an activity edit| approval["User approval"]
+    approval -->|Approved| write["Apply and log the edit<br/>Undo available"]
+    answer -->|Afterward| curate["Review your messages<br/>and existing memory"]
+    curate -->|Save changes| files["Markdown memory files"]
+```
+
 - Eight tools cover tracked days, day and range summaries, range comparison, app usage, the timeline, hourly profiles and deliverables. A ninth local tool searches text. The tools calculate activity figures in Python.
 - Two more tools let it **propose** changes: mark time as away from the computer (for example "the unknown time on August 11 was all sleep, fix it in the database" marks every lock-screen stretch that day as sleep), or always put an app, site or keyword in a category. Nothing is written until you approve it in the page or answer `y` in the terminal. Every applied change is logged and can be undone, and raw samples are never rewritten: marked time is a note applied whenever the day is read.
 - The analyst checks numbers against the tool results and the conversation context, including saved goals. It requests a rewrite when evidence is missing and flags numbers that still lack support.
@@ -105,6 +147,18 @@ The report and CLI save questions and final answers in SQLite. After a report se
 The analyst automatically saves lasting agreements, preferences, goals and notes from your own messages and lists its edits below the answer. Open **Memory** in the dashboard or run `analyst memory path` to find `<data_dir>/memory/`. Edit the bullets in `agreements.md`, `preferences.md`, `goals.md` or `notes.md` directly. The next question uses your edits. Use `analyst memory show` to read entries, `analyst memory log` to see changes and `analyst memory undo LOG_ID` to undo an edit. Set `"memory_enabled": false` in the data directory's `config.json` and restart the report server to turn off memory reads and writes. Conversation history is managed separately. A message containing a credential marker such as “password” is excluded in full from automatic memory additions and updates, even if it also states an unrelated preference.
 
 Local search indexes current memory entries, saved question–answer pairs and window titles grouped by day and application. It omits private-browsing titles. Keyword search works without an embedding model. Exact hours count titles containing every topic term. The response lists those titles and reports semantic-only hours separately as an estimate. For hybrid search across English and Chinese, optionally run `ollama pull qwen3-embedding:0.6b`, then `analyst index` to build the index. This multilingual model is a 639 MB download. Use `analyst index --status` to see coverage and the active search mode. Conversation history, Markdown memories and the search tool are private to FocusLedger. [Ollama model details](https://ollama.com/library/qwen3-embedding:0.6b)
+
+```mermaid
+flowchart TD
+    source["Memory and saved Q&A<br/>Window titles by day and app"] --> lookup["Search the SQLite index"]
+    query["Search terms"] --> lookup
+    lookup --> keyword["Keyword ranking<br/>SQLite FTS5"]
+    lookup --> vector["Vector ranking<br/>Optional local embeddings"]
+    keyword --> fuse["Reciprocal rank fusion"]
+    vector --> fuse
+    fuse --> hits["Ranked matches"]
+    fuse --> hours["Python sums title time<br/>All terms match: exact hours<br/>Semantic only: separate estimate"]
+```
 
 ### Benchmark
 

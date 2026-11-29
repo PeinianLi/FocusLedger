@@ -10,6 +10,10 @@ SQLite 账本和可编辑的 Markdown 记忆文件都留在本机。报告服务
 
 FocusLedger 是 **Fole** 的基础。Fole 是规划中的跨设备个人助手，见[项目提案](docs/PROJECT_PROPOSAL_ZH.md)和[开发阶段](docs/DEVELOPMENT_PHASES_ZH.md)。
 
+![FocusLedger 实时报告](docs/images/report.png)
+
+<sub>截图使用合成数据。</sub>
+
 ## 现在能做什么
 
 | 方面 | 内容 |
@@ -48,6 +52,29 @@ python -m focusledger analyst ask "我有记录的最近 7 天，时间主要花
 
 ## 工作原理
 
+```mermaid
+flowchart TD
+    subgraph local["本机"]
+        agent["后台每秒采样<br/>前台窗口和空闲时长"]
+        raw["SQLite 原始采样<br/>默认保留最近 7 个本地日期"]
+        archive["归档时间段<br/>长期保留"]
+        stats["注意力与活动类别<br/>各交付物的投入时长"]
+        cli["命令行"]
+        report["实时报告<br/>127.0.0.1"]
+        analyst["分析助手<br/>本机 Ollama 模型"]
+        mcp["MCP 服务<br/>可选，只读"]
+        agent --> raw
+        raw -->|超过保留期| archive
+        raw --> stats
+        archive --> stats
+        stats --> cli
+        stats --> report
+        stats --> analyst
+        stats --> mcp
+    end
+    mcp -->|默认隐藏窗口标题| client["外部 MCP 客户端"]
+```
+
 ```text
 agent 每秒采样前台窗口和空闲秒数
 → 原始采样和心跳写入 SQLite
@@ -78,6 +105,21 @@ FocusLedger 不读取你输入的内容、鼠标位置，也不使用摄像头�
 
 `focusledger analyst` 命令和页面上的 **Ask the Analyst** 面板，让本地模型回答"我一天里哪几个小时最专注""这周和上周比怎么样"这类问题。
 
+```mermaid
+flowchart TD
+    question["你的问题"] --> context["相关记忆<br/>最近最多 4 轮问答"]
+    context --> model["本地模型"]
+    model -->|查询| tools["8 个账本查询工具<br/>和本地文本检索"]
+    tools -->|结果| model
+    model -->|草拟回答| check["对照工具结果和上下文<br/>核对数字"]
+    check -->|要求重写| model
+    check --> answer["最终回答<br/>标记仍无依据的数字"]
+    model -->|提议修改活动记录| approval["用户审批"]
+    approval -->|批准| write["写入并记日志<br/>可以撤销"]
+    answer -->|回答后| curate["按用户消息和已有记忆<br/>整理记忆"]
+    curate -->|保存改动| files["Markdown 记忆文件"]
+```
+
 - 8 个工具用于查询记录日期、单日汇总、区间汇总、区间对比、应用用量、时间线、每小时节奏和 deliverable。另有一个本地工具用于检索文本。活动统计由工具在 Python 里算好。
 - 另有两个工具让它**提议**修改：把一段时间标成不在电脑前（比如"8月11号的unknown全是在睡觉，帮我在数据库里面改了"会把那天所有锁屏时段标成睡觉），或者把某个应用、网站、关键词固定归到某个类别。只有你在页面上批准、或在终端里回答 `y`，才会写入。每次写入都有记录、可以撤销；原始采样永远不改，标记的时段是一条备注，在读取那一天时叠加上去。
 - 答案中的数字会与工具结果和对话上下文核对，包括你已保存的目标。缺少依据时会要求重写，重写后仍找不到来源的数字会标出来。
@@ -105,6 +147,18 @@ DeepSeek 最新的 V4 系列在 Ollama 上只有云端版本，会把你的活�
 分析助手会从你自己说过的话中自动保存长期约定、偏好、目标和笔记，并在答案下方列出改动。打开网页的 **Memory** 面板，或运行 `analyst memory path` 找到 `<data_dir>/memory/`。可以直接编辑 `agreements.md`、`preferences.md`、`goals.md`、`notes.md` 中的列表项，下次提问时就会使用修改后的内容。`analyst memory show` 查看条目，`analyst memory log` 查看日志，`analyst memory undo LOG_ID` 撤销一笔改动。要关闭记忆读写，在数据目录的 `config.json` 中设置 `"memory_enabled": false`，然后重启报告服务。对话历史单独管理。当前消息中只要出现“密码”等敏感标记，自动整理就会跳过这条消息的所有新增和更新，即使里面还有一项无关的偏好。
 
 本地检索会索引当前记忆条目、已保存的问答，以及按日期和应用合并的窗口标题。隐私浏览标题会被跳过。没有向量模型时仍可用关键词查找。精确时长只合计含全部有效词的标题，并列出相应标题。语义相近标题的时长单独列为估算。需要跨中英文检索时，可自行运行 `ollama pull qwen3-embedding:0.6b` 下载这个 639 MB 的多语言模型，再用 `analyst index` 建索引。`analyst index --status` 会显示覆盖情况和当前检索模式。对话、记忆和检索工具仅在 FocusLedger 内使用。[Ollama 模型说明](https://ollama.com/library/qwen3-embedding:0.6b)
+
+```mermaid
+flowchart TD
+    source["记忆条目与已保存的问答<br/>按日期和应用归组的标题"] --> lookup["查询本地 SQLite 索引"]
+    query["检索词"] --> lookup
+    lookup --> keyword["关键词排名<br/>SQLite FTS5"]
+    lookup --> vector["向量排名<br/>可选的本地向量模型"]
+    keyword --> fuse["倒数排名融合"]
+    vector --> fuse
+    fuse --> hits["按相关性排列的结果"]
+    fuse --> hours["Python 合计标题时长<br/>全部有效词命中：精确时长<br/>仅语义相近：单列估算"]
+```
 
 ### 评测集
 
