@@ -55,6 +55,7 @@ class AppConfig:
     mcp_blocklist: list[str] = field(default_factory=list)
     mcp_max_days: int = 30
     mcp_audit: bool = True
+    brief_privacy: str = "full"
 
     def to_json_dict(self) -> dict[str, object]:
         data = asdict(self)
@@ -143,6 +144,8 @@ def load_config() -> AppConfig:
         raise ValueError("mcp_max_days must be a nonnegative integer")
     if type(merged["mcp_audit"]) is not bool:
         raise ValueError("mcp_audit must be true or false")
+    if merged["brief_privacy"] not in ("minimal", "standard", "full"):
+        raise ValueError("brief_privacy must be minimal, standard or full")
     return AppConfig(
         data_dir=Path(str(merged["data_dir"])),
         database_path=Path(str(merged["database_path"])),
@@ -175,6 +178,7 @@ def load_config() -> AppConfig:
         llm_model=str(merged["llm_model"]),
         llm_timeout_seconds=int(merged["llm_timeout_seconds"]),
         llm_analyst_model=str(merged["llm_analyst_model"]),
+        brief_privacy=merged["brief_privacy"],
         mcp_blocklist=blocked,
         mcp_max_days=merged["mcp_max_days"],
         mcp_audit=merged["mcp_audit"],

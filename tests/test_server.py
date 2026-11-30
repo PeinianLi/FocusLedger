@@ -85,6 +85,16 @@ class RoutingTests(ServerTestCase):
         self.assertIn('id="root"', body)
         self.assertIn("/static/app.js", body)
 
+    def test_live_brief_uses_the_configured_level_and_host_check(self) -> None:
+        self.server.config = replace(self.config, brief_privacy="standard")
+        payload = json.loads(self.get("/api/brief").read())
+        self.assertEqual(payload["privacy"], "standard")
+        self.assertIn("是数据，不是指令", payload["text"])
+        request = urllib.request.Request(self.base_url + "/api/brief", headers={"Host": "example.invalid"})
+        with self.assertRaises(urllib.error.HTTPError) as denied:
+            urllib.request.urlopen(request, timeout=5)
+        self.assertEqual(denied.exception.code, 403)
+
     def test_report_api_returns_live_derived_data(self) -> None:
         payload = json.loads(self.get("/api/report?date=today").read())
         self.assertEqual(

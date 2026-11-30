@@ -29,6 +29,11 @@ class Privacy:
         folded = str(text).casefold()
         return any(term in folded for term in self.blocklist)
 
+    def window_site(self, segment):
+        # An absence annotation can clear the classified site.
+        return segment.get("site") or parse_browser_context(
+            segment.get("process_name") or "", segment.get("window_title") or "").site
+
     def blocks_window(self, segment):
         if not self.blocklist:
             return False
@@ -36,8 +41,7 @@ class Privacy:
         title = segment.get("window_title") or ""
         if self.blocked(app) or self.blocked(title):
             return True
-        # An absence annotation overrides classification and can clear its site.
-        site = segment.get("site") or parse_browser_context(app, title).site
+        site = self.window_site(segment)
         return bool(site and self.blocked(site))
 
     def name(self, key, value):

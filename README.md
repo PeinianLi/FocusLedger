@@ -126,7 +126,7 @@ flowchart TD
 - Follow-up questions see the last four answers, so "mark that day" works after asking about a day. The model's thinking, for models that think, is shown alongside the answer.
 - Tools are called through Ollama's native tool API, or through a JSON protocol in the reply for models that list tool support but never emit a call. The default `auto` mode probes each model once and picks.
 - `analyst eval` runs a fixed question set against several models and leaves the judging to you.
-- `analyst bench` grades 53 cases on a reproducible synthetic ledger. See [Benchmark](#benchmark).
+- `analyst bench` grades 59 cases on a reproducible synthetic ledger. See [Benchmark](#benchmark).
 
 Measured on 51 days of real data (RTX 5070 12 GB, Ollama 0.40, five built-in questions, each answer checked by hand against the tool results):
 
@@ -162,7 +162,7 @@ flowchart TD
 
 ### Benchmark
 
-The suite includes the original 37 cases, ten memory cases and six content-search cases. It reports result, retrieval, evidence, process, stability, cost and security. The cross-language case is counted separately when local embeddings are unavailable. Run `analyst bench --retrieval-only` to measure recall@5, MRR and the precision of titles counted toward exact hours on fixed queries independently of the chat model. See the [CLI guide](docs/CLI_USAGE.md#grade-models-on-known-answers-analyst-bench).
+The suite includes the original 37 cases, ten memory cases, six content-search cases and six tool-free context cases. It reports result, retrieval, evidence, process, stability, cost and security. The cross-language case is counted separately when local embeddings are unavailable. Run `analyst bench --retrieval-only` to measure recall@5, MRR and the precision of titles counted toward exact hours on fixed queries independently of the chat model. See the [CLI guide](docs/CLI_USAGE.md#grade-models-on-known-answers-analyst-bench).
 
 The following results are from the original 37-case suite on 2026-11-12, using an RTX 5070 12 GB, Ollama 0.40, seed 7 and English questions. Cells show checks passed out of checks made. Passed counts whole cases.
 
@@ -174,6 +174,18 @@ The following results are from the original 37-case suite on 2026-11-12, using a
 
 On that suite the default model also passed 37/37 in Chinese and 111/111 over three repeats, and the database changed in no case for any model. The set exposed two faults in FocusLedger itself. A failed tool call was cached, so a retry got the same error back, and a tool description led all three models to the wrong tool for one kind of question. Both were fixed.
 
+## Current activity brief
+
+Run `python -m focusledger brief --copy` to print and copy a summary of the last hour. The live report also has **Show brief** and **Copy**. Minutes come from the local ledger. Generating a brief uses no model.
+
+| Privacy | What the brief includes |
+|---|---|
+| `minimal` | Time range, recorded minutes and categories. |
+| `standard` | Adds top apps and sites, the recently viewed app and a deliverable alias. Unlisted names are grouped. |
+| `full` (local default) | Adds cleaned window titles and the deliverable name. Only the local brief can include cleaned agreements and relevant preferences or notes. |
+
+Set `brief_privacy` in `config.json` or pass `--privacy` for one run. The blocklist applies at every level. On Windows, create a desktop shortcut to your installed `pythonw.exe -m focusledger brief --copy` and assign its **Shortcut key** in Properties. If running from a checkout, set **Start in** to the repository. The brief stays on this computer until you paste it elsewhere or an MCP client requests it. MCP offers `current_context` at `standard` and `full` and always omits memory.
+
 ## Other clients: MCP
 
 Choose the disclosure level when generating the entry for your MCP client. The client launches FocusLedger over stdin/stdout. Each call opens the ledger read-only. The process keeps its startup policy until restarted. A client using a cloud model may send the results to its provider. FocusLedger cannot tell which model the client uses.
@@ -181,8 +193,8 @@ Choose the disclosure level when generating the entry for your MCP client. The c
 | Startup level | Activity names and timeline | User-written text |
 |---|---|---|
 | `minimal` (5 tools) | Category totals, focus and workday measures. App and site lists, timeline, name lookup and deliverables are omitted. | Absence annotations are omitted. |
-| `standard` (default, 8 tools) | Names from the built-in app and site lists, including browsers. App names match exactly, ignoring case. An entry such as `wechat` also covers `WeChat.exe` and `WeChat.app`. Other time is grouped under `(other app)` and `(other site)`. Timeline blocks omit window titles. | Absence times, stable deliverable aliases and open task counts. |
-| `full` (8 tools) | All unblocked app and site names. Timeline includes cleaned window titles. | Cleaned absence labels, deliverable names and task titles. |
+| `standard` (default, 9 tools) | Names from the built-in app and site lists, including browsers. App names match exactly, ignoring case. An entry such as `wechat` also covers `WeChat.exe` and `WeChat.app`. Other time is grouped under `(other app)` and `(other site)`. Timeline blocks omit window titles. | Absence times, stable deliverable aliases and open task counts. |
+| `full` (9 tools) | All unblocked app and site names. Timeline includes cleaned window titles. | Cleaned absence labels, deliverable names and task titles. |
 
 ```bash
 python -m focusledger mcp config --privacy standard

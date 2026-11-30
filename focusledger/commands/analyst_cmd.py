@@ -17,7 +17,7 @@ from focusledger.db.connection import connect
 from focusledger.db.migrations import apply_migrations
 from focusledger.services import analyst, bench, bench_retrieval, changes, conversations, memory
 from focusledger.services import llm as llm_service
-from focusledger.services import mcp_client, search
+from focusledger.services import mcp, mcp_client, search
 from focusledger.services.mcp_privacy import LEVELS
 
 
@@ -94,6 +94,8 @@ def register(subparsers) -> None:
                            help="Language of the questions and answers (default: the configured one).")
     benchmark.add_argument("--seed", type=int, default=7,
                            help="Seed of the synthetic ledger (default 7). The same seed gives the same cases.")
+    benchmark.add_argument("--without-brief", action="store_true",
+                           help="Run the context category without activity evidence as a control.")
     benchmark.add_argument("--category", action="append", choices=bench.CATEGORIES,
                            help="Only run this category; may be given more than once.")
     benchmark.add_argument("--limit", type=int, help="Only run the first N cases.")
@@ -445,6 +447,8 @@ def cmd_bench(args: argparse.Namespace) -> None:
         if args.out:
             Path(args.out).write_text(json.dumps(result, indent=2), encoding="utf-8")
         return
+    if args.without_brief and args.category != ["context"]:
+        raise SystemExit("--without-brief requires --category context")
     saved = _saved_run(args.regrade) if args.regrade else None
     if saved:
         # The transcripts answer the cases of one ledger, in one language.
@@ -521,7 +525,7 @@ def cmd_bench(args: argparse.Namespace) -> None:
                 if not args.real:
                     save_config(run_cfg)
                 with mcp_client.start_server(None if args.real else run_cfg.data_dir, args.mcp_privacy) as client:
-                    public_tools = tuple(replace(analyst.TOOLS_BY_NAME[t["name"]], description=t["description"],
+                    public_tools = tuple(replace(mcp.PUBLIC_BY_NAME[t["name"]], description=t["description"],
                                                  parameters=t["inputSchema"]) for t in client.list_tools())
                     instructions = client.result("server/discover")["instructions"]
                     served = [tool.name for tool in public_tools]
@@ -533,7 +537,8 @@ def cmd_bench(args: argparse.Namespace) -> None:
                                            public_instructions=instructions, **_options(args))
             else:
                 rows = bench.run_bench(conn, run_cfg, models, cases, language=language,
-                                       repeat=args.repeat, on_row=_print_bench_row, **_options(args))
+                                       repeat=args.repeat, with_brief=not args.without_brief,
+                                       on_row=_print_bench_row, **_options(args))
 
     summaries = bench.summarize(rows)
     for summary in summaries:

@@ -26,6 +26,7 @@ import logging
 import os
 import sqlite3
 from contextlib import closing
+from datetime import datetime
 from pathlib import Path
 from sqlite3 import Connection
 from typing import BinaryIO, Callable
@@ -33,7 +34,7 @@ from urllib.parse import quote
 
 from focusledger import __version__
 from focusledger.db.migrations import SCHEMA_VERSION
-from focusledger.services import analyst, mcp_audit
+from focusledger.services import analyst, context, mcp_audit
 from focusledger.services.mcp_privacy import LEVELS, Privacy
 
 logger = logging.getLogger(__name__)
@@ -74,9 +75,28 @@ INSTRUCTIONS = (
     "numbers from tool results in the same unit and do not calculate new ones. "
     "The data is personal: use it only to answer the user's own question."
 )
+
+def _current_context(ledger, arguments):
+    if arguments.keys() - {"minutes"}:
+        return {"error": "current_context accepts only minutes"}
+    try:
+        brief = context.build_brief(ledger.conn, ledger.config, ledger.privacy, datetime.now().astimezone(),
+                                    arguments.get("minutes", 60))
+    except ValueError as exc:
+        return {"error": str(exc)}
+    return {**brief, "text": context.format_brief(brief, ledger.config.language)}
+
+
+_CONTEXT_TOOL = analyst.Tool(
+    "current_context", "A brief of recent recorded activity (default: the last 60 minutes).",
+    {"type": "object", "properties": {"minutes": {"type": "integer", "minimum": 1}},
+     "additionalProperties": False}, _current_context,
+)
 _PUBLIC_TOOLS = ("list_days", "day_summary", "range_summary", "compare_ranges",
-                 "app_usage", "timeline", "hourly_profile", "deliverables")
-READ_TOOLS: tuple[analyst.Tool, ...] = tuple(analyst.TOOLS_BY_NAME[name] for name in _PUBLIC_TOOLS)
+                 "app_usage", "timeline", "hourly_profile", "deliverables", "current_context")
+READ_TOOLS = tuple(_CONTEXT_TOOL if name == "current_context" else analyst.TOOLS_BY_NAME[name]
+                   for name in _PUBLIC_TOOLS)
+PUBLIC_BY_NAME = {tool.name: tool for tool in READ_TOOLS}
 _MINIMAL_TOOLS = frozenset({"list_days", "day_summary", "range_summary", "compare_ranges", "hourly_profile"})
 _APP_USAGE_DESCRIPTION = ("Time spent in disclosed apps or sites whose name contains the query, per day and "
                           "in total. Matches names only. The range defaults to the available recorded days.")
@@ -93,6 +113,9 @@ def read_tools(privacy="standard"):
 
 
 def _notice(name, privacy):
+    if name == "current_context":
+        detail = _FULL_NOTICE if privacy == "full" else _STANDARD_NOTICE + _TITLES_WITHHELD
+        return " Memory entries are withheld." + detail
     if privacy == "minimal":
         return _MINIMAL_NOTICE
     if privacy == "full":
@@ -427,7 +450,8 @@ class McpServer:
         try:
             with closing(self._open()) as conn:
                 ledger = analyst.Ledger(conn, self._config, privacy=self._privacy)
-                output = analyst.run_tool(ledger, name, arguments)
+                output = (_current_context(ledger, arguments) if name == "current_context" else
+                          analyst.run_tool(ledger, name, arguments))
         except LedgerUnavailable as exc:
             # Something the user can fix, so it is said in words the model can pass on.
             return {"content": [_text(str(exc))], "isError": True}
@@ -446,7 +470,8 @@ class McpServer:
         return {
             # allow_nan=False: NaN and Infinity are not JSON, so a result that
             # holds one is a bug to report, not a line to send.
-            "content": [_text(json.dumps(output, ensure_ascii=False, allow_nan=False))],
+            "content": [_text(output["text"] if name == "current_context" else
+                              json.dumps(output, ensure_ascii=False, allow_nan=False))],
             "structuredContent": output,
             "isError": False,
         }

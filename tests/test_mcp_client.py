@@ -83,8 +83,9 @@ class OverMcp(unittest.TestCase):
 class ClientTests(OverMcp):
     def test_the_server_offers_the_read_tools_and_nothing_else(self) -> None:
         served = [tool["name"] for tool in self.client.list_tools()]
-        self.assertEqual(served, [tool.name for tool in mcp.READ_TOOLS])
-        self.assertEqual(len(served), 8)
+        self.assertEqual(served, ["list_days", "day_summary", "range_summary", "compare_ranges", "app_usage",
+                                  "timeline", "hourly_profile", "deliverables", "current_context"])
+        self.assertEqual(len(served), 9)
         self.assertFalse(set(served) & analyst.WRITE_TOOLS)
         self.assertTrue(all(tool["annotations"]["readOnlyHint"] for tool in self.client.list_tools()))
 
@@ -135,7 +136,7 @@ class ClientTests(OverMcp):
 
     def test_closing_ends_the_server_process(self) -> None:
         with mcp_client.start_server(_Shared.folder) as own:
-            self.assertEqual(len(own.list_tools()), 8)
+            self.assertEqual(len(own.list_tools()), 9)
             process = own._process
             self.assertIsNone(process.poll())
         self.assertEqual(process.poll(), 0)
@@ -154,7 +155,7 @@ class BenchmarkTests(OverMcp):
     def test_private_cases_and_required_proposals_are_left_out(self) -> None:
         served = bench.served_over_mcp(self.cases, "full")
         served_ids = {case.id for case in served}
-        private = [case for case in self.cases if case.category in ("memory", "search")]
+        private = [case for case in self.cases if case.category in ("memory", "search", "context")]
         self.assertEqual(sum(c.category == "memory" for c in private), 10)
         self.assertEqual(sum(c.category == "search" for c in private), 6)
         self.assertTrue(all(case not in served for case in private))
@@ -243,7 +244,7 @@ class CommandTests(unittest.TestCase):
         self.assertIn("6 cases (synthetic ledger, seed 7), language en", text)
         self.assertIn("reference: 6/6 cases passed", text)
         self.assertNotIn("proposal-", text)
-        self.assertIn("tools reached through the MCP server, which serves 8", errors)
+        self.assertIn("tools reached through the MCP server, which serves 9", errors)
         self.assertTrue(saved["via_mcp"])
         self.assertEqual({row["category"] for row in saved["rows"]}, {"lookup"})
 

@@ -536,7 +536,7 @@ DeepSeek's newer V4 models are cloud-only on Ollama (`deepseek-v4.1-flash:cloud`
 
 ### Grade models on known answers: analyst bench
 
-`analyst bench` grades a seeded, temporary synthetic ledger by rule. The full suite contains the original 37 questions, ten memory cases and six content-search cases. Each memory case uses its own files and conversations.
+`analyst bench` grades a seeded, temporary synthetic ledger by rule. The full suite contains the original 37 questions, ten memory cases, six content-search cases and six tool-free context cases. Each memory case uses its own files and conversations.
 
 ```bash
 python -m focusledger analyst bench                                          # the configured analyst model
@@ -552,7 +552,7 @@ python -m focusledger analyst bench --regrade bench.json                     # g
 python -m focusledger analyst bench --via-mcp                                # reach the tools through the MCP server, as an outside agent would
 ```
 
-`--retrieval-only` runs eight labeled synthetic queries without a chat model. It reports mean recall@5, mean reciprocal rank and title precision for keyword and hybrid search over the same corpus. Title precision is the fraction of distinct titles counted toward exact hours that are labeled relevant, pooled over title queries. The hybrid column shows `n/a` when embeddings are unavailable. In the full suite, the cross-language case is reported separately as skipped when local embeddings are unavailable. `--via-mcp` omits the private memory and search cases.
+`--retrieval-only` runs eight labeled synthetic queries without a chat model. It reports mean recall@5, mean reciprocal rank and title precision for keyword and hybrid search over the same corpus. Title precision is the fraction of distinct titles counted toward exact hours that are labeled relevant, pooled over title queries. The hybrid column shows `n/a` when embeddings are unavailable. In the full suite, the cross-language case is reported separately as skipped when local embeddings are unavailable. `--via-mcp` omits the private memory and search cases and the tool-free context comparison.
 
 A run is reported along seven dimensions:
 
@@ -586,6 +586,20 @@ Historical results for the original 37 cases, measured on 2026-11-12 (RTX 5070 1
 - Two things in FocusLedger itself changed because of the benchmark. A failed tool call used to be remembered, so a model that retried got the same error back; found while writing the case where a call fails once. And in a first run all three models answered the focus-block question from the timeline; after one sentence was added to that tool's description, two of the three use the right tool.
 - What this does not show. The grader works by rules, and the rules about wording (a refusal, "there is no data") had to be widened three times after reading transcripts in which a right answer was marked wrong; `--regrade` exists so that such a correction does not need another model run. The historical set covered one ledger and 37 cases, all of which the default model answered correctly. These measurements predate the memory and search suites.
 
+### Current activity brief
+
+Run `python -m focusledger brief --copy` to print and copy a summary of the last hour. The live report also has **Show brief** and **Copy**. Minutes come from the local ledger. Generating a brief uses no model.
+
+| Privacy | What the brief includes |
+|---|---|
+| `minimal` | Time range, recorded minutes and categories. |
+| `standard` | Adds top apps and sites, the recently viewed app and a deliverable alias. Unlisted names are grouped. |
+| `full` (local default) | Adds cleaned window titles and the deliverable name. Only the local brief can include cleaned agreements and relevant preferences or notes. |
+
+Set `brief_privacy` in `config.json` or pass `--privacy` for one run. The blocklist applies at every level. On Windows, create a desktop shortcut to your installed `pythonw.exe -m focusledger brief --copy` and assign its **Shortcut key** in Properties. If running from a checkout, set **Start in** to the repository. The brief stays on this computer until you paste it elsewhere or an MCP client requests it. MCP offers `current_context` at `standard` and `full` and always omits memory.
+
+Use `--minutes 30` to change the lookback or `--json` for structured output. With `--json --copy`, the clipboard receives the displayed JSON. On macOS, bind the same command to a Shortcuts keyboard shortcut. On Linux bind it in your desktop's Keyboard settings with `wl-copy`, `xclip` or `xsel` available. To measure reference resolution, run `analyst bench --category context` and repeat it with `--without-brief`; both runs use synthetic activity and no tools.
+
 ### Let other clients ask: MCP server
 
 Choose the disclosure level when generating the entry for your MCP client. The client launches FocusLedger over stdin/stdout. Each call opens the ledger read-only. The process keeps its startup policy until restarted. A client using a cloud model may send the results to its provider. FocusLedger cannot tell which model the client uses.
@@ -593,8 +607,8 @@ Choose the disclosure level when generating the entry for your MCP client. The c
 | Startup level | Activity names and timeline | User-written text |
 |---|---|---|
 | `minimal` (5 tools) | Category totals, focus and workday measures. App and site lists, timeline, name lookup and deliverables are omitted. | Absence annotations are omitted. |
-| `standard` (default, 8 tools) | Built-in browser and classification process names, plus built-in sites. App names match exactly, ignoring case. An entry such as `notes` also covers `Notes.app` and `Notes.exe`. A name such as `my-secret-notes.exe` stays hidden. Other time is grouped under `(other app)` and `(other site)`. Timeline blocks omit window titles. | Absence times, stable deliverable aliases and open task counts. |
-| `full` (8 tools) | All unblocked app and site names. Timeline includes cleaned window titles. | Cleaned absence labels, deliverable names and task titles. |
+| `standard` (default, 9 tools) | Built-in browser and classification process names, plus built-in sites. App names match exactly, ignoring case. An entry such as `notes` also covers `Notes.app` and `Notes.exe`. A name such as `my-secret-notes.exe` stays hidden. Other time is grouped under `(other app)` and `(other site)`. Timeline blocks omit window titles. | Absence times, stable deliverable aliases and open task counts. |
+| `full` (9 tools) | All unblocked app and site names. Timeline includes cleaned window titles. | Cleaned absence labels, deliverable names and task titles. |
 
 ```bash
 python -m focusledger mcp config --privacy standard

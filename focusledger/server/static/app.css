@@ -454,3 +454,5 @@ table.tv td .swatch { width: 8px; height: 8px; border-radius: 2px; display: inli
   background: rgba(6,10,16,0.5); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px;
 }
 .review-md strong { color: var(--ink); font-weight: 600; }
+
+.brief-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 12px 16px; }

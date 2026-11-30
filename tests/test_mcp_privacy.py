@@ -41,7 +41,7 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(load_config().mcp_blocklist, ["MixedName"])
             self.run_cmd("block", "remove", "MIXEDNAME")
             self.assertEqual(load_config().mcp_blocklist, [])
-            for level, count in (("minimal", 5), ("standard", 8), ("full", 8)):
+            for level, count in (("minimal", 5), ("standard", 9), ("full", 9)):
                 self.assertEqual(len(self.run_cmd("tools", "--privacy", level).splitlines()), count * 2)
             for command in ("serve", "config", "tools"):
                 with self.assertRaisesRegex(SystemExit, "conflicts"):

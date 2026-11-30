@@ -50,6 +50,7 @@ TOOL_ARGUMENTS = {
     "timeline": {"date": DAY, "min_minutes": "1"},
     "hourly_profile": {},
     "deliverables": {},
+    "current_context": {},
 }
 
 
@@ -171,7 +172,7 @@ class PerRequestMetadataTests(McpFixture):
     def test_tools_list_serves_exactly_the_read_tools(self) -> None:
         result = self.ok(request("tools/list"))
         names = [tool["name"] for tool in result["tools"]]
-        self.assertEqual(len(names), 8)
+        self.assertEqual(len(names), 9)
         self.assertEqual(set(names), set(TOOL_ARGUMENTS))
         for tool in result["tools"]:
             self.assertEqual(tool["inputSchema"]["type"], "object")
@@ -186,7 +187,7 @@ class PerRequestMetadataTests(McpFixture):
         with mock.patch.object(analyst, "TOOLS", (*analyst.TOOLS, private)), \
                 mock.patch.dict(analyst.TOOLS_BY_NAME, {private.name: private}):
             fresh = runpy.run_path(mcp.__file__)
-        self.assertEqual(fresh["tool_definitions"](), mcp.tool_definitions())
+        self.assertEqual({t["name"] for t in fresh["tool_definitions"]()}, set(TOOL_ARGUMENTS))
         for level in ("minimal", "standard", "full"):
             server = fresh["McpServer"](self.config, level)
             result = server.handle_message(request("tools/call", name=private.name))
@@ -540,7 +541,8 @@ class WindowTitleTests(McpFixture):
         server = mcp.McpServer(self.config, privacy="full")
         told = json.dumps([self.ok(request("tools/list"), server), self.ok(request("server/discover"), server)])
         self.assertNotIn(analyst.OTHER_SITE, told)
-        self.assertNotIn("withh", told)
+        self.assertNotIn("withholds window titles", told)
+        self.assertIn("Memory entries are withheld.", told)
 
     def test_an_empty_search_does_not_claim_a_hidden_site_was_unused(self) -> None:
         hidden = self.call("app_usage", query="narwhalcorp")["structuredContent"]
@@ -583,7 +585,7 @@ class HandshakeTests(McpFixture):
             {"jsonrpc": "2.0", "method": "notifications/initialized"}
         ))
         listing = self.ok(request("tools/list", meta=None))
-        self.assertEqual(len(listing["tools"]), 8)
+        self.assertEqual(len(listing["tools"]), 9)
         self.assertNotIn("resultType", listing)
         self.assertNotIn("ttlMs", listing)
         called = self.ok(request("tools/call", 2, meta=None, name="list_days", arguments={}))
@@ -613,7 +615,7 @@ class BatchTests(McpFixture):
         replies = self.server.handle_message(self.BATCH)
         self.assertIsInstance(replies, list)
         self.assertEqual([reply["id"] for reply in replies], ["a", "b", "c"])
-        self.assertEqual(len(replies[0]["result"]["tools"]), 8)
+        self.assertEqual(len(replies[0]["result"]["tools"]), 9)
         self.assertEqual(replies[1]["result"], {})
         self.assertEqual(replies[2]["error"]["code"], mcp.METHOD_NOT_FOUND)
 
@@ -803,7 +805,7 @@ class CommandTests(unittest.TestCase):
             request("tools/call", 3, name="list_days"),
         ))
         self.assertEqual([reply["id"] for reply in replies], ["d", 2, 3])
-        self.assertEqual(len(replies[1]["result"]["tools"]), 8)
+        self.assertEqual(len(replies[1]["result"]["tools"]), 9)
         self.assertEqual(replies[2]["result"]["structuredContent"]["first_date"], DAY)
         self.assertIn("window titles withheld", stderr)
 
@@ -829,7 +831,7 @@ class CommandTests(unittest.TestCase):
             request("tools/list", 1),
             request("tools/call", 2, name="list_days"),
         ))
-        self.assertEqual(len(replies[0]["result"]["tools"]), 8)
+        self.assertEqual(len(replies[0]["result"]["tools"]), 9)
         self.assertTrue(replies[1]["result"]["isError"])
         self.assertIn("focusledger init", replies[1]["result"]["content"][0]["text"])
         self.assertEqual({p.name for p in self.data_dir.iterdir()}, {"mcp_audit.jsonl", "mcp_audit.jsonl.lock"})
@@ -941,7 +943,7 @@ class CommandTests(unittest.TestCase):
                     request("tools/list", 1),
                     request("tools/call", 2, name="list_days"),
                 ))
-                self.assertEqual(len(replies[0]["result"]["tools"]), 8)
+                self.assertEqual(len(replies[0]["result"]["tools"]), 9)
                 self.assertTrue(replies[1]["result"]["isError"])
                 self.assertIn("configuration", replies[1]["result"]["content"][0]["text"])
                 self.assertNotIn(str(self.data_dir), json.dumps(replies))

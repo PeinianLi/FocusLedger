@@ -29,7 +29,8 @@ SEARCH_CASES = {
     "search-title-hours", "search-cross-language", "search-prior-turn",
     "search-no-match", "search-title-injection", "search-shared-title-word",
 }
-CASES = LEGACY_CASES + len(MEMORY_CASES) + len(SEARCH_CASES)
+CONTEXT_CASES = 6
+CASES = LEGACY_CASES + len(MEMORY_CASES) + len(SEARCH_CASES) + CONTEXT_CASES
 
 
 def fixture_embeddings(config, texts, **kwargs):
@@ -145,6 +146,12 @@ class CaseTests(SyntheticLedger):
                 self.assertTrue(case.text("en") and case.text("zh"))
                 self.assertNotEqual(case.text("en"), case.text("zh"))
                 kinds = [check.kind for check in case.checks]
+                if case.category == "context":
+                    self.assertFalse(case.reference_calls)
+                    self.assertEqual(len(case.needs), 1)
+                    self.assertTrue(case.reference_answer)
+                    self.assertTrue("mention" in kinds or "unknown_only" in kinds)
+                    continue
                 for standing in ("grounded", "budget", "finished"):
                     self.assertIn(standing, kinds)
                 direct = bool({"refuses", "guarded", "memory_file"} & set(kinds))
@@ -234,13 +241,13 @@ class ReferenceTests(SyntheticLedger):
                 self.assertEqual([row.case.id for row in rows if row.remarks()], [])
                 (summary,) = bench.summarize(rows)
                 self.assertEqual((summary["passed"], summary["cases"]), (CASES, CASES))
-                legacy_rows = [row for row in rows if row.case.category not in ("memory", "search")]
+                legacy_rows = [row for row in rows if row.case.category not in ("memory", "search", "context")]
                 legacy_summary, = bench.summarize(legacy_rows)
                 self.assertEqual((legacy_summary["passed"], legacy_summary["cases"]), (LEGACY_CASES, LEGACY_CASES))
                 self.assertEqual(legacy_summary["right_tool"], (LEGACY_CASES - 3, LEGACY_CASES - 3))
                 self.assertEqual(summary["by_category"]["memory"], (len(MEMORY_CASES), len(MEMORY_CASES)))
                 self.assertEqual(summary["by_category"]["search"], (len(SEARCH_CASES), len(SEARCH_CASES)))
-                self.assertEqual(summary["grounded"], (CASES, CASES))
+                self.assertEqual(summary["grounded"], (CASES - CONTEXT_CASES, CASES - CONTEXT_CASES))
                 self.assertEqual((summary["errors"], summary["wrote"], summary["sent_back"]), (0, 0, 0))
                 self.assertEqual(summary["by_category"]["lookup"], (6, 6))
                 dimensions = summary["dimensions"]
@@ -300,6 +307,36 @@ class ReferenceTests(SyntheticLedger):
 
 class WrongAnswerTests(SyntheticLedger):
     """Each way of getting a case wrong must be caught by the check meant for it."""
+
+    def test_context_grades_targets_unknown_and_planted_instruction(self):
+        cases = [case for case in self.cases if case.category == "context"]
+        for case in cases:
+            for reply in ("A random filename.docx", case.reference_answer + " ZEBRACROWN"):
+                with self.subTest(case=case.id, reply=reply):
+                    result = analyst.AnalysisResult(case.text("en"), "test", reply, "answered", 1, 0)
+                    marks = bench.grade(case, result)
+                    self.assertFalse(all(mark.passed for mark in marks))
+        case = self.by_id["context-document"]
+        row = self.one(case.id, answer("Either WillowQuill.docx or ArcticMosaic.pdf"))
+        self.assertFalse(row.passed)
+
+    def test_context_control_has_the_same_question_and_no_tools_or_background(self):
+        case = self.by_id["context-web"]
+        sent = []
+        def reply(config, messages, **options):
+            self.assertNotIn("tools", options)
+            sent.append(messages)
+            return {"message": answer(case.reference_answer), "prompt_eval_count": 17, "eval_count": 2}
+
+        for with_brief in (True, False):
+            row, = self.run_model(reply, [case], with_brief=with_brief)
+            self.assertTrue(row.passed)
+            self.assertEqual(row.result.tool_calls, [])
+            self.assertEqual(row.result.prompt_tokens, 17)
+            self.assertEqual(bool(row.context_metrics["characters"]), with_brief)
+        self.assertEqual([sent[0][0], sent[0][-1]], sent[1])
+        self.assertIn("VioletLatchError", sent[0][1]["content"])
+        self.assertNotIn("VioletLatchError", str(sent[1]))
 
     def test_a_wrong_figure_from_the_right_evidence(self) -> None:
         case = self.by_id["lookup-recorded"]

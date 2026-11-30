@@ -183,6 +183,21 @@ def entries(conn: Connection, config) -> list[dict]:
         return [item.entry for doc in docs.values() for item in doc.items]
 
 
+def read_entries(config, files=FILES):
+    """Read existing Markdown without creating files or recording edits."""
+    if not config.memory_enabled:
+        return []
+    found = []
+    for file in files:
+        path = config.data_dir / "memory" / f"{file}.md"
+        try:
+            original = path.read_bytes()
+        except FileNotFoundError:
+            continue
+        found.extend(item.entry for item in _Document(file, path, original).items)
+    return found[:MAX_ENTRIES]
+
+
 def _find(docs, entry_id, expected):
     matches = [item for doc in docs.values() for item in doc.items if item.entry["id"] == entry_id]
     if expected:

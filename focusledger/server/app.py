@@ -26,6 +26,7 @@ from urllib.parse import parse_qs, urlparse
 
 from focusledger.agent.heartbeat import heartbeat_stale_after, latest_heartbeat
 from focusledger.config import AppConfig
+from focusledger.services.context import local_brief
 from focusledger.db.connection import connect
 from focusledger.services import analyst, changes, conversations, memory
 from focusledger.services import llm as llm_service
@@ -248,6 +249,9 @@ class ReportRequestHandler(BaseHTTPRequestHandler):
                 self._serve_static("index.html")
             elif route == "/api/report":
                 self._serve_report(parse_qs(parsed.query))
+            elif route == "/api/brief":
+                brief, text = local_brief(self.server.config)
+                self._send_json(HTTPStatus.OK, {"privacy": brief["privacy"], "text": text})
             elif route == "/api/status":
                 self._serve_status()
             elif route == "/api/days":

@@ -1592,6 +1592,43 @@
   }
 
   // ---------- app ----------
+  function BriefPanel() {
+    var [brief, setBrief] = useState(null);
+    var [status, setStatus] = useState("");
+    var [busy, setBusy] = useState(false);
+    async function refresh() {
+      setBusy(true);
+      setStatus("");
+      try {
+        var response = await fetch("/api/brief", { cache: "no-store" });
+        var result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Could not load the brief.");
+        setBrief(result);
+      } catch (err) {
+        setBrief(null);
+        setStatus(err.message);
+      } finally {
+        setBusy(false);
+      }
+    }
+    async function copy() {
+      try {
+        await navigator.clipboard.writeText(brief.text);
+        setStatus("Copied.");
+      } catch (err) {
+        setStatus("Clipboard unavailable. Select and copy the displayed brief.");
+      }
+    }
+    return html`<section className="panel">
+      <header><h2>Current activity brief ${brief ? html`<span>${brief.privacy}</span>` : null}</h2>
+        <button className="btn" onClick=${refresh} disabled=${busy}>${brief ? "Refresh" : "Show brief"}</button>
+        ${brief ? html`<button className="btn" onClick=${copy} disabled=${busy}>Copy</button>` : null}
+      </header>
+      ${brief ? html`<pre className="brief-text">${brief.text}</pre>` : null}
+      ${status ? html`<div role="status">${status}</div>` : null}
+    </section>`;
+  }
+
   function App() {
     var isStatic = useMemo(function () { return !!readInlineData(); }, []);
     var days = useDays(isStatic);
@@ -1702,6 +1739,7 @@
         ${agent.pending_archive_days} day(s) of raw samples are past retention and not archived yet.
         The agent archives them when it starts, or run: focusledger db prune</div>` : null}
 
+      ${!rep.isStatic ? html`<${BriefPanel} />` : null}
       ${!rep.isStatic ? html`<${AnalystPanel} onDate=${openDate} dates=${(days && days.dates) || []}
         refreshKey=${refreshKey} onChanged=${onDataChanged} />` : null}
 
