@@ -1,6 +1,13 @@
 # Fole 项目提案
 
-[English](PROJECT_PROPOSAL.md) · 相关文档：[开发阶段](DEVELOPMENT_PHASES_ZH.md)
+[English](PROJECT_PROPOSAL.md) · 相关文档：[开发阶段](DEVELOPMENT_PHASES_ZH.md) · [当前系统架构](ARCHITECTURE_ZH.md) · [CLI 手册](CLI_USAGE_ZH.md)
+
+**先运行当前版本**　[首次安装](../README_ZH.md#首次安装)后，在同一终端依次启动采集、打开看板。两条命令运行的是单机版 FocusLedger。下文的多设备能力属于 Fole 规划。
+
+```bash
+python -m focusledger start --background
+python -m focusledger report
+```
 
 > 最初的"个人生产力审计"提案保存在 [docs/legacy/PROJECT_PROPOSAL_ZH.md](legacy/PROJECT_PROPOSAL_ZH.md)。
 
@@ -80,7 +87,7 @@ Fole 的参与程度是分级的：
 - 用户可以随时暂停感知、撤销访问、删除记忆、导出数据或停止所有操作。
 - 学到的偏好永远不能凌驾于硬性的隐私和权限规则之上。
 
-## 架构
+## 规划中的多设备架构
 
 ```text
 设备节点
@@ -103,18 +110,18 @@ Fole 的参与程度是分级的：
 
 ## 起点：FocusLedger
 
-Fole 不是从零开始。本仓库里能运行的代码 FocusLedger，已经是一个单设备版本的 Fole Node：
+[现有实现](ARCHITECTURE_ZH.md)能在一台电脑上完成采集、计算、解释和有限的人工修正。多设备版可以复用以下组件。
 
-| Fole 概念 | FocusLedger 目前提供的 |
+| 设计问题 | 当前实现 |
 |---|---|
-| 本地感知 | 后台 agent 每秒记录前台应用、窗口标题和键鼠空闲时长（Windows、macOS） |
-| 本地记忆 | 一个 SQLite 文件：原始数据保留几天，归档数据长期保存；数据不离开本机 |
-| 理解 | 注意力状态与有效时间、活动类别、workday，以及归到目标上的时间 |
-| 对话 | 本地模型通过只读工具回答问题，每个数字都与数据核对 |
-| 克制 | 带阈值和冷却时间的分心提醒，每次打扰都会记录原因 |
-| 可查看 | 每个有记录日子的实时报告；每个回答背后的工具调用都可以展开查看 |
+| 观察什么 | Windows 和 macOS 的前台窗口元数据及键鼠空闲秒数。默认每秒一次。 |
+| 如何形成历史 | SQLite 将短期原始采样与长期活动段分开。对话保存在数据库，长期记忆可以在 Markdown 文件中修改。 |
+| 怎样回答问题 | Python 工具计算指标，本地模型选择工具并解释数据。程序核查回答中的数字，标出仍缺依据的结果。 |
+| 什么时候打扰 | 工作期间连续游戏或娱乐达到阈值时提醒。提醒设有冷却期，用户可以事后标注原因。 |
+| 谁能修改数据 | 本地助手提议的活动修正需要批准并可撤销。自动记忆整理有独立日志。外部 MCP 只读，返回哪些字段取决于启动档位。 |
+| 如何验证 | 看板展示时间线，命令行可以查看工具调用，合成账本支持重复评测。 |
 
-它缺少的，是让 Fole 超出一台机器的所有部分：设备配对、Fole Home、同步的用户层状态、跨设备路由，以及操作的权限体系。[开发阶段](DEVELOPMENT_PHASES_ZH.md)会在这个基础上逐步构建这些能力。
+下一步涉及设备配对、加密同步、跨设备路由和执行权限，具体见[开发阶段](DEVELOPMENT_PHASES_ZH.md)。
 
 ## 初始范围
 

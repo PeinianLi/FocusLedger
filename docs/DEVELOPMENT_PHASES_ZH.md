@@ -1,6 +1,13 @@
 # Fole 开发阶段
 
-[English](DEVELOPMENT_PHASES.md) · 相关提案：[`PROJECT_PROPOSAL_ZH.md`](PROJECT_PROPOSAL_ZH.md)
+[English](DEVELOPMENT_PHASES.md) · 相关提案：[`PROJECT_PROPOSAL_ZH.md`](PROJECT_PROPOSAL_ZH.md) · [当前系统架构](ARCHITECTURE_ZH.md) · [CLI 手册](CLI_USAGE_ZH.md)
+
+**先运行当前版本**　[首次安装](../README_ZH.md#首次安装)后，在同一终端依次启动采集、打开看板。两条命令运行的是单机版 FocusLedger。下文的多设备能力属于 Fole 规划。
+
+```bash
+python -m focusledger start --background
+python -m focusledger report
+```
 
 > 最初的"个人生产力审计"开发规划保存在 [docs/legacy/DEVELOPMENT_PHASES_ZH.md](legacy/DEVELOPMENT_PHASES_ZH.md)。
 
@@ -16,13 +23,13 @@ Fole 通过三项产品能力逐步发展：
 
 ## 起点情况
 
-各阶段都建立在 FocusLedger 之上，它目前已经作为单设备节点在运行。各阶段的现状：
+下面将当前仓库可验证的行为与各阶段拟增加的能力分开列出。
 
-| 阶段 | 已经具备 | 尚未开始 |
+| 阶段 | FocusLedger 已实现 | Fole 计划增加 |
 |---|---|---|
-| A — 陪伴层 | 本地配置；本地对话界面（CLI 和报告页面里的 analyst）；通过 Ollama 可插拔的本地模型；可查看的时间线；采样带 `device_id`；带版本号的本地数据库结构 | 配对与撤销、Fole Home、加密同步、跨设备共享的目标和记忆、来源与冲突处理、权限登记 |
-| B — 环境智能 | 可选开启的活动和空闲感知；会重新解释历史的纠正；带阈值和冷却时间的分心提醒；通过记录工具调用和接地检查给出解释；可回放的评测（`analyst eval`） | 来自多台设备的用户层上下文、带置信度和有效期的假设、打扰预算、跨设备路由与去重 |
-| C — 可信代理 | 带类型参数的只读工具：模型可以调用，但永远不能借此修改任何东西 | 任何会执行操作的工具、批准与撤销、限定范围的权限、远程批准、凭据、紧急停止 |
+| A · 陪伴层 | 本机采集、Windows 登录自启与托盘、CLI 与浏览器看板、SQLite 账本、Ollama 本地问答、可编辑的 Markdown 记忆 | 设备配对与撤销、Fole Home、加密同步、跨设备共享目标与记忆、来源与冲突处理 |
+| B · 环境智能 | 按空闲时长推导注意力、阈值提醒和冷却、活动简报，以及 `analyst bench` 合成账本评测 | 跨设备上下文、个性化介入时机、打扰预算、跨设备路由和去重 |
+| C · 可信代理 | 分档只读 MCP。用户可批准并撤销本地助手提出的离开标注和分类修正 | 跨设备授权、外部操作工具、远程审批、执行凭据与紧急停止 |
 
 ## 阶段 A — 陪伴层（Companion Fabric）
 

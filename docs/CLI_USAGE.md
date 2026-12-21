@@ -1,57 +1,56 @@
-# FocusLedger CLI Guide
+# FocusLedger CLI guide
 
-[中文版](CLI_USAGE_ZH.md)
+[中文](CLI_USAGE_ZH.md) · [Project overview](../README.md) · [Architecture and source](ARCHITECTURE.md)
 
-This guide covers everyday use of `python -m focusledger ...`. Section numbers match the Chinese version.
+## Start the collector and open the dashboard
 
-Two general notes:
+After installation, run these two commands in order in the same terminal.
 
-- On macOS and Linux, use `python3` wherever this guide says `python`; the system `python` may be missing or point to Python 2.
-- On macOS, install with `pip install -e .` first. It adds PyObjC, which provides stable window handles for private-window tracking. Running from source without it works, but collection falls back to a subprocess path and logs a warning at startup; see "Platform support" in the README.
+```bash
+python -m focusledger start --background
+python -m focusledger report
+```
 
-## After upgrading: start here (local test walkthrough)
+The first command starts the background collector. The second opens today’s dashboard in your browser and prints its `127.0.0.1` URL. Both work offline without Ollama.
 
-The current database version is **v12**. Back up first (section 18), then run `python -m focusledger status` to migrate an older database. Version 12 adds conversations, a memory change log and the local search index. Older code refuses to open a newer database.
+Press `Ctrl+C` in the dashboard terminal to stop the web server. The collector keeps running. Check it with `python -m focusledger status` and stop it with `python -m focusledger stop`.
 
-A suggested order for trying everything:
+### First installation
 
-1. Archive raw samples that are past retention; the database shrinks a lot (for example 235 MB → 17 MB):
+Use Python 3.11 or newer from the repository root. Collection runs on Windows and macOS. On macOS, use `python3` if needed and grant Screen Recording permission for window titles. Linux can query an existing ledger but cannot collect samples yet.
 
-   ```bash
-   python -m focusledger db prune
-   ```
+```bash
+python -m pip install -e .
+```
 
-2. Open the report on the last day you have data for (use your own date):
+Then run the two commands above. Both `start` and `report` initialize the config and database automatically. If upgrading an existing ledger, back it up first as described in section 18 of the CLI guide.
 
-   ```bash
-   python -m focusledger report --date 2026-08-11
-   ```
 
-   In the page, switch days with the date bar, click **Database** to see the size and what fills it, and click a sample question in **Ask the Analyst**. See section 8.
+### Once the dashboard opens
 
-3. Ask the local model from the terminal (section 13):
+- **No samples today?** Switch apps, wait a few seconds and check `python -m focusledger status`. Check for a paused collector. See [section 15](#15-start-at-login) for startup and tray controls.
+- **No browser window?** Open the full URL printed in the terminal. Use `python -m focusledger report --no-open` to serve the page without opening a browser.
+- **Missing NumPy?** For `No module named 'numpy'`, repeat the install command above with the same Python interpreter you use for FocusLedger.
+- **Starting a workday?** `python -m focusledger workday start` sets a workday boundary. Collection and the dashboard also work outside a workday.
 
-   ```bash
-   python -m focusledger analyst ask "Where did my time go over the last 7 tracked days?" --trace
-   ```
+### Find a command
 
-4. Correct a day through the model, for example a night the screen stayed on while you slept. In the page, ask "The unknown time on August 11 was all sleep, fix it in the database", check the proposal card and click **Approve**; the report updates at once, and **Undo** puts it back. See "Changing data" in section 13.
+| Task | Sections |
+|---|---|
+| Initialize, collect, stop and check status | 1–4 |
+| Timeline, apps, attention, dashboard and HTML export | 5–8 |
+| Workday, classification, goals and alerts | 9–12 |
+| Local Q&A, memory, evaluation, briefs and MCP | 13 |
+| Reviews, login, sampling and attention settings | 14–17 |
+| Backup, retention, privacy, test reset and daily workflows | 18–21 |
 
-5. Press `Ctrl+C` in the terminal to stop the report server.
+### Upgrading an existing ledger
 
-The local model settings control three separate features.
-
-| Setting | Used by | Default |
-|---|---|---|
-| `llm_analyst_model` | `analyst` questions and the Ask the Analyst panel | `qwen3.5:9b` |
-| `llm_model` | `review generate` prose and `classify auto` labelling | `qwen2.5:1.5b` |
-| `llm_embedding_model` | Optional multilingual text search | `qwen3-embedding:0.6b` |
-
-A model that is not in `ollama list` cannot be used. Either `ollama pull <model>`, or set the value in the config file (find it with `python -m focusledger config path`) to a model you already have. Without its model the daily review falls back to the rule-based version, while `classify auto` stops with an error.
+The current schema is **v12**. Back up first following section 18. Run `python -m focusledger status` to apply migrations. Older releases refuse to open a newer schema. Routine startup requires no manual pruning or reset.
 
 ## 1. Initialize
 
-Create the config and database on first use:
+To create the config and database explicitly before collecting, run the following command.
 
 ```bash
 python -m focusledger init
@@ -424,7 +423,17 @@ Gaming alerts rely on section 10: games installed through a game store are now r
 
 ## 13. Local LLM
 
-The written part of the daily review comes from a small local model through Ollama: no data leaves the machine, it costs nothing, and it adds no Python dependency.
+The local model settings control three separate features.
+
+| Setting | Used by | Default |
+|---|---|---|
+| `llm_analyst_model` | `analyst` questions and the Ask the Analyst panel | `qwen3.5:9b` |
+| `llm_model` | `review generate` prose and `classify auto` labelling | `qwen2.5:1.5b` |
+| `llm_embedding_model` | Optional multilingual text search | `qwen3-embedding:0.6b` |
+
+A model that is not in `ollama list` cannot be used. Either `ollama pull <model>`, or set the value in the config file (find it with `python -m focusledger config path`) to a model you already have. Without its model the daily review falls back to the rule-based version, while `classify auto` stops with an error.
+
+The daily review can use a local Ollama model to write the narrative. Python calculates the figures in both modes.
 
 ```bash
 python -m focusledger llm status      # check availability and get setup hints
@@ -644,11 +653,50 @@ Reviews are saved as Markdown and also written to `<data_dir>/journal/<date>.md`
 
 ## 15. Start at login
 
+### Windows controls
+
+Use a Python environment you intend to keep. After installation, run these once from the project root.
+
+```powershell
+python -m focusledger autostart install
+python -m focusledger tray --shortcut
+```
+
+- **After an update** sign in to your own account and look for the **F** icon in the notification area, possibly under the overflow arrow. Time before sign-in is left unrecorded.
+- **Start now** with `python -m focusledger tray`. This runs the tray and collector until you quit. The login task and shortcut use `pythonw.exe` without a console window.
+- **View the dashboard** by clicking the tray icon, double-clicking the **FocusLedger** desktop shortcut or running `python -m focusledger tray --open`. Viewing history leaves a stopped collector stopped. The local assistant menu item opens the question panel.
+- **Pause** from the right-click menu for 15 minutes, one hour, until local midnight, or until manually resumed. Wait for the paused indicator before private activity. Heartbeats continue while foreground and idle sensing stop. The pause survives sign-out.
+- **Resume** from the tray to clear the pause and start the collector if needed. The menu also offers a start action when stopped.
+- **Quit and stop** closes the tray and its report server and requests that this ledger's collector stop. Sign-in startup stays enabled unless you uncheck it first.
+
+### Command-line controls
+
 ```bash
-python -m focusledger autostart install     # macOS launchd / Windows Task Scheduler / Linux systemd
+python -m focusledger pause 15
+python -m focusledger pause 60
+python -m focusledger pause tomorrow
+python -m focusledger pause
+python -m focusledger resume
+```
+
+Choose one of the first four durations. The default lasts until manual resumption. CLI `resume` clears the pause. If the collector has stopped, follow it with `start --background`. One-shot and bounded runs exit without sampling while paused.
+
+### Verify and remove
+
+```bash
 python -m focusledger autostart status
+python -m focusledger status
+```
+
+The first checks registration. The second checks the collector heartbeat. Look for `status: running` and `stale: false`, or `paused` during a pause. The Windows login task is named `FocusLedgerAgent`. The task and shortcut retain the interpreter, working directory and data directory used during setup. Repeat the two setup commands after moving the repository, replacing the virtual environment or switching ledgers. Stop any pre-upgrade collector before using this version.
+
+To remove login startup, run the following command. Collection already in progress continues. Delete the desktop shortcut separately if desired. This preserves the ledger.
+
+```bash
 python -m focusledger autostart uninstall
 ```
+
+macOS uses launchd. Linux has systemd user registration but no desktop capture yet. The tray and shortcut are Windows-only.
 
 ## 16. Sampling interval
 

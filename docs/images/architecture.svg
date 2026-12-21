@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 692" width="1080" height="692" role="img" aria-labelledby="title desc">
+<title id="title">FocusLedger data flow</title>
+<desc id="desc">Foreground windows and idle time feed a local SQLite ledger. Python computes metrics for the dashboard, an optional Ollama analyst and an optional read-only MCP interface.</desc>
+<g font-family="Segoe UI, Helvetica Neue, Arial, sans-serif">
+<rect x="1" y="1" width="1078" height="690" rx="20" fill="#f3f7fb" stroke="#d8e4ed" stroke-width="1.6"/>
+<text x="28" y="44" font-size="24" fill="#132d46" font-weight="700">01   Capture and storage</text>
+<text x="733" y="43" font-size="19" fill="#395672">Windows  /  macOS</text>
+<path d="M345 145H377 M699 145H731" fill="none" stroke="#55728b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path fill="#55728b" d="M381 145l-11 -6v12Z"/>
+<path fill="#55728b" d="M735 145l-11 -6v12Z"/>
+<path d="M894 217V256" fill="none" stroke="#55728b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path fill="#55728b" d="M894 260l-6 -11h12Z"/>
+<rect x="28" y="262" width="1024" height="106" rx="14" fill="#132d46" stroke="#132d46" stroke-width="1.6"/>
+<text x="52" y="303" font-size="27" fill="#fff" font-weight="700">Python computes time from the ledger</text>
+<text x="52" y="342" font-size="22" fill="#d1e7f3">Activity intervals    /    Attention weights    /    App categories    /    Time per goal</text>
+<path d="M540 369V406M186 440V406H894V440M540 406V440" fill="none" stroke="#55728b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path fill="#55728b" d="M186 445l-6 -11h12Z"/>
+<path fill="#55728b" d="M540 445l-6 -11h12Z"/>
+<path fill="#55728b" d="M894 445l-6 -11h12Z"/>
+<text x="28" y="397" font-size="23" fill="#132d46" font-weight="700">02   Access</text>
+<g>
+<rect x="28" y="69" width="316" height="148" rx="14" fill="#fff" stroke="#c8d8e4" stroke-width="1.6"/>
+<g transform="translate(47 87)" fill="none" stroke="#006c66" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="30" height="21" rx="3"/><path d="M16 24v6m-7 0h14M7 10h15M7 16h8"/></g>
+<text x="91" y="113" font-size="23" fill="#132d46" font-weight="700">Desktop signals</text>
+<text x="47" y="153" font-size="19" fill="#395672">Foreground app and title</text>
+<text x="47" y="184" font-size="19" fill="#395672">Seconds since last input</text>
+</g>
+<g>
+<rect x="382" y="69" width="316" height="148" rx="14" fill="#fff" stroke="#c8d8e4" stroke-width="1.6"/>
+<g transform="translate(401 87)" fill="none" stroke="#006c66" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"><path d="M1 18h6l4 -12 7 22 5 -15 3 5h6"/></g>
+<text x="445" y="113" font-size="23" fill="#132d46" font-weight="700">Background agent</text>
+<text x="401" y="153" font-size="19" fill="#395672">One sample per second¹</text>
+<text x="401" y="184" font-size="19" fill="#395672">Mask private browser titles</text>
+</g>
+<g>
+<rect x="736" y="69" width="316" height="148" rx="14" fill="#fff" stroke="#c8d8e4" stroke-width="1.6"/>
+<g transform="translate(755 87)" fill="none" stroke="#006c66" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="16" cy="6" rx="13.5" ry="5"/><path d="M2.5 6v19a13.5 5 0 0 0 27 0V6M2.5 15a13.5 5 0 0 0 27 0"/></g>
+<text x="799" y="113" font-size="23" fill="#132d46" font-weight="700">SQLite ledger</text>
+<text x="755" y="153" font-size="19" fill="#395672">7 days of raw samples¹</text>
+<text x="755" y="184" font-size="19" fill="#395672">Older days as segments</text>
+</g>
+<g>
+<rect x="28" y="447" width="316" height="178" rx="14" fill="#fff" stroke="#c8d8e4" stroke-width="1.6"/>
+<g transform="translate(47 465)" fill="none" stroke="#006c66" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="2" width="30" height="27" rx="3"/><path d="M1 10h30M9 23v-4m7 4v-8m7 8v-6"/></g>
+<text x="91" y="491" font-size="23" fill="#132d46" font-weight="700">CLI and dashboard</text>
+<text x="47" y="531" font-size="19" fill="#395672">Daily timeline and reviews</text>
+<text x="47" y="562" font-size="19" fill="#395672">Local report on 127.0.0.1</text>
+<path d="M48 579h276" fill="none" stroke="#dce6ee" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="47" y="607" font-size="19" fill="#006c66" font-weight="700">Works offline</text>
+</g>
+<g>
+<rect x="382" y="447" width="316" height="178" rx="14" fill="#fff" stroke="#c8d8e4" stroke-width="1.6"/>
+<g transform="translate(401 465)" fill="none" stroke="#4440a3" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h18a5 5 0 0 1 5 5v11a5 5 0 0 1-5 5h-9l-9 6v-6a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5ZM9 11h14M9 17h9"/></g>
+<text x="445" y="491" font-size="23" fill="#132d46" font-weight="700">Local analyst</text>
+<text x="401" y="531" font-size="19" fill="#395672">Ollama, tools and memory</text>
+<text x="401" y="562" font-size="19" fill="#395672">Checks figures against data</text>
+<path d="M402 579h276" fill="none" stroke="#dce6ee" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="401" y="607" font-size="19" fill="#4440a3" font-weight="700">Approve ledger edits</text>
+</g>
+<g>
+<rect x="736" y="447" width="316" height="178" rx="14" fill="#fff" stroke="#c8d8e4" stroke-width="1.6"/>
+<g transform="translate(755 465)" fill="none" stroke="#9d4816" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"><path d="M16 1 29 6v8c0 7-4 13-13 17C7 27 3 21 3 14V6Z M10 15l4 4 8-8"/></g>
+<text x="799" y="491" font-size="23" fill="#132d46" font-weight="700">MCP server</text>
+<text x="755" y="531" font-size="19" fill="#395672">Read-only tools over stdio</text>
+<text x="755" y="562" font-size="19" fill="#395672">Filter fields and log calls</text>
+<path d="M756 579h276" fill="none" stroke="#dce6ee" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="755" y="607" font-size="19" fill="#9d4816" font-weight="700">External client</text>
+</g>
+<text x="30" y="665" font-size="19" fill="#395672">¹ Defaults are configurable. The dashboard works without Ollama. MCP clients may forward results.</text>
+</g>
+</svg>

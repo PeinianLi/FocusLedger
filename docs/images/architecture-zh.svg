@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 692" width="1080" height="692" role="img" aria-labelledby="title desc">
+<title id="title">FocusLedger 数据流</title>
+<desc id="desc">采集器把前台窗口和空闲时长写入 SQLite。Python 计算统计数据，供看板、可选的本地分析助手和只读 MCP 服务使用。</desc>
+<g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<rect x="1" y="1" width="1078" height="690" rx="20" fill="#f3f7fb" stroke="#d8e4ed" stroke-width="1.6"/>
+<text x="28" y="44" font-size="24" fill="#132d46" font-weight="700">01    采集与存储</text>
+<text x="733" y="43" font-size="19" fill="#395672">Windows  /  macOS</text>
+<path d="M345 145H377 M699 145H731" fill="none" stroke="#55728b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path fill="#55728b" d="M381 145l-11 -6v12Z"/>
+<path fill="#55728b" d="M735 145l-11 -6v12Z"/>
+<path d="M894 217V256" fill="none" stroke="#55728b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path fill="#55728b" d="M894 260l-6 -11h12Z"/>
+<rect x="28" y="262" width="1024" height="106" rx="14" fill="#132d46" stroke="#132d46" stroke-width="1.6"/>
+<text x="52" y="303" font-size="27" fill="#fff" font-weight="700">Python 根据账本计算时长</text>
+<text x="52" y="342" font-size="22" fill="#d1e7f3">活动区间　 /　 注意力权重　 /　 应用分类　 /　 目标用时</text>
+<path d="M540 369V406M186 440V406H894V440M540 406V440" fill="none" stroke="#55728b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path fill="#55728b" d="M186 445l-6 -11h12Z"/>
+<path fill="#55728b" d="M540 445l-6 -11h12Z"/>
+<path fill="#55728b" d="M894 445l-6 -11h12Z"/>
+<text x="28" y="397" font-size="23" fill="#132d46" font-weight="700">02    使用入口</text>
+<g>
+<rect x="28" y="69" width="316" height="148" rx="14" fill="#fff" stroke="#c8d8e4" stroke-width="1.6"/>
+<g transform="translate(47 87)" fill="none" stroke="#006c66" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="30" height="21" rx="3"/><path d="M16 24v6m-7 0h14M7 10h15M7 16h8"/></g>
+<text x="91" y="113" font-size="24" fill="#132d46" font-weight="700">桌面信号</text>
+<text x="47" y="153" font-size="19" fill="#395672">前台应用和窗口标题</text>
+<text x="47" y="184" font-size="19" fill="#395672">距上次键鼠输入的秒数</text>
+</g>
+<g>
+<rect x="382" y="69" width="316" height="148" rx="14" fill="#fff" stroke="#c8d8e4" stroke-width="1.6"/>
+<g transform="translate(401 87)" fill="none" stroke="#006c66" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"><path d="M1 18h6l4 -12 7 22 5 -15 3 5h6"/></g>
+<text x="445" y="113" font-size="24" fill="#132d46" font-weight="700">后台采集器</text>
+<text x="401" y="153" font-size="19" fill="#395672">默认每秒采样一次</text>
+<text x="401" y="184" font-size="19" fill="#395672">遮蔽已识别的无痕窗口标题</text>
+</g>
+<g>
+<rect x="736" y="69" width="316" height="148" rx="14" fill="#fff" stroke="#c8d8e4" stroke-width="1.6"/>
+<g transform="translate(755 87)" fill="none" stroke="#006c66" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="16" cy="6" rx="13.5" ry="5"/><path d="M2.5 6v19a13.5 5 0 0 0 27 0V6M2.5 15a13.5 5 0 0 0 27 0"/></g>
+<text x="799" y="113" font-size="24" fill="#132d46" font-weight="700">SQLite 本地账本</text>
+<text x="755" y="153" font-size="19" fill="#395672">默认保留 7 个本地日期的采样</text>
+<text x="755" y="184" font-size="19" fill="#395672">更早的数据按时间段归档</text>
+</g>
+<g>
+<rect x="28" y="447" width="316" height="178" rx="14" fill="#fff" stroke="#c8d8e4" stroke-width="1.6"/>
+<g transform="translate(47 465)" fill="none" stroke="#006c66" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="2" width="30" height="27" rx="3"/><path d="M1 10h30M9 23v-4m7 4v-8m7 8v-6"/></g>
+<text x="91" y="491" font-size="24" fill="#132d46" font-weight="700">命令行与看板</text>
+<text x="47" y="531" font-size="19" fill="#395672">每日时间线与复盘</text>
+<text x="47" y="562" font-size="19" fill="#395672">本机看板绑定 127.0.0.1</text>
+<path d="M48 579h276" fill="none" stroke="#dce6ee" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="47" y="607" font-size="19" fill="#006c66" font-weight="700">离线可用</text>
+</g>
+<g>
+<rect x="382" y="447" width="316" height="178" rx="14" fill="#fff" stroke="#c8d8e4" stroke-width="1.6"/>
+<g transform="translate(401 465)" fill="none" stroke="#4440a3" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h18a5 5 0 0 1 5 5v11a5 5 0 0 1-5 5h-9l-9 6v-6a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5ZM9 11h14M9 17h9"/></g>
+<text x="445" y="491" font-size="24" fill="#132d46" font-weight="700">本地分析助手</text>
+<text x="401" y="531" font-size="19" fill="#395672">本地模型、工具与记忆</text>
+<text x="401" y="562" font-size="19" fill="#395672">根据查询结果核对数字</text>
+<path d="M402 579h276" fill="none" stroke="#dce6ee" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="401" y="607" font-size="19" fill="#4440a3" font-weight="700">账本修正须经批准</text>
+</g>
+<g>
+<rect x="736" y="447" width="316" height="178" rx="14" fill="#fff" stroke="#c8d8e4" stroke-width="1.6"/>
+<g transform="translate(755 465)" fill="none" stroke="#9d4816" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"><path d="M16 1 29 6v8c0 7-4 13-13 17C7 27 3 21 3 14V6Z M10 15l4 4 8-8"/></g>
+<text x="799" y="491" font-size="24" fill="#132d46" font-weight="700">MCP 服务</text>
+<text x="755" y="531" font-size="19" fill="#395672">通过标准输入输出只读查询</text>
+<text x="755" y="562" font-size="19" fill="#395672">过滤字段并记录调用</text>
+<path d="M756 579h276" fill="none" stroke="#dce6ee" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="755" y="607" font-size="19" fill="#9d4816" font-weight="700">外部客户端</text>
+</g>
+<text x="30" y="665" font-size="19" fill="#395672">采样和保留周期可配置。基础看板无需模型。MCP 客户端可能将结果发给远程服务。</text>
+</g>
+</svg>

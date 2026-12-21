@@ -1,6 +1,13 @@
 # Fole Project Proposal
 
-[中文版](PROJECT_PROPOSAL_ZH.md) · Related: [Development phases](DEVELOPMENT_PHASES.md)
+[中文版](PROJECT_PROPOSAL_ZH.md) · Related: [Development phases](DEVELOPMENT_PHASES.md) · [Current architecture](ARCHITECTURE.md) · [CLI guide](CLI_USAGE.md)
+
+**Try the current implementation.** After [installation](../README.md#first-installation), run the collector and dashboard in one terminal. These commands run FocusLedger on a single computer. The multi-device capabilities below are planned for Fole.
+
+```bash
+python -m focusledger start --background
+python -m focusledger report
+```
 
 ## An Open, Personal AI Across Your Devices
 
@@ -78,7 +85,7 @@ Proactivity depends on evidence, urgency, likely benefit, interruption cost, rec
 - Users can pause sensing, revoke access, delete memory, export data, or stop all actions.
 - Learned preferences never override hard privacy or permission rules.
 
-## Architecture
+## Planned architecture
 
 ```text
 Device Nodes
@@ -101,18 +108,18 @@ Deterministic code owns identity, synchronization, permissions, validation, rout
 
 ## Starting Point: FocusLedger
 
-Fole does not start from nothing. FocusLedger, the working code in this repository, is already a single-device version of a Fole Node:
+The [current implementation](ARCHITECTURE.md) records, calculates and explains activity on one machine. It supports a limited set of user-approved corrections.
 
-| Fole concept | What FocusLedger provides today |
+| Design question | What FocusLedger does today |
 |---|---|
-| Local sensing | A background agent that records the foreground app, window title and keyboard/mouse idle time every second (Windows and macOS) |
-| Local memory | One SQLite file with a raw layer kept for a few days and an archived layer kept indefinitely; nothing leaves the machine |
-| Understanding | Attention states and effective time, activity categories, workdays, and time attributed to goals |
-| Conversation | A local model that answers questions through read-only tools, with every number checked against the data |
-| Restraint | Distraction alerts with thresholds and cooldowns, and a recorded reason for each interruption |
-| Inspection | A live report of every tracked day, with each tool call behind an answer open to inspection |
+| What does it observe? | Foreground window metadata and seconds since the last input on Windows and macOS, once a second by default. |
+| How does it keep history? | SQLite holds recent events, archived intervals and conversations. Long-term memory entries are editable Markdown. |
+| How does it answer? | Python tools compute metrics. A local model chooses tools and explains the results. The program flags numbers that still lack support. |
+| When does it interrupt? | Gaming and entertainment streaks can trigger workday alerts with cooldowns. Users can label the reason later. |
+| Who can change data? | A user approves or undoes analyst-proposed activity edits. Memory curation has its own log. The external MCP interface is read-only and filters fields by disclosure level. |
+| How is it evaluated? | The dashboard exposes timelines, the CLI shows tool traces and a synthetic ledger supports repeatable tests. |
 
-What it lacks is everything that makes Fole more than one machine: device pairing, a Fole Home, synchronized user-level state, cross-device routing, and a permission system for actions. The [development phases](DEVELOPMENT_PHASES.md) build those on top of this base.
+The [development phases](DEVELOPMENT_PHASES.md) cover pairing, encrypted sync, routing and authority to act across devices.
 
 ## Initial Scope
 

@@ -1,57 +1,56 @@
 # FocusLedger CLI 操作说明
 
-[English](CLI_USAGE.md)
+[English](CLI_USAGE.md) · [项目介绍](../README_ZH.md) · [架构图与源码](ARCHITECTURE_ZH.md)
 
-本文档说明 `python -m focusledger ...` 的日常用法，章节编号和英文版一一对应。
+## 启动采集和打开看板
 
-两点通用说明：
+安装后，在同一个终端依次运行这两条命令。
 
-- macOS / Linux 上请把示例中的 `python` 替换为 `python3`（系统自带的 `python` 可能不存在或指向 Python 2）。
-- macOS 推荐先 `pip install -e .` 安装（会带上 PyObjC，启用完整的窗口句柄与隐私追踪）；不安装直接从源码运行也可以，但会降级到 subprocess 采集路径，启动日志里会有对应 warning，详见 README“平台支持状态”。
+```bash
+python -m focusledger start --background
+python -m focusledger report
+```
 
-## 升级到当前版本后先看这里（本地测试步骤）
+第一条让采集器在后台运行。第二条在浏览器中打开今天的看板，终端会显示 `http://127.0.0.1:端口/`。采集和看板都可以离线使用，无需安装 Ollama。
 
-当前数据库版本是 **v12**。升级前先备份（见第 18 节），再运行 `python -m focusledger status` 迁移旧数据库。v12 新增对话、记忆修改日志和本地检索索引。旧版程序会拒绝打开新版数据库。
+在看板终端按 `Ctrl+C` 只会关闭看板服务。用 `python -m focusledger status` 查看采集状态，用 `python -m focusledger stop` 停止后台采集。
 
-建议按这个顺序试一遍：
+### 首次安装
 
-1. 把超过保留期的原始数据归档，数据库会小很多（例如 235 MB → 17 MB）：
+在仓库根目录，用 Python 3.11 或更高版本安装依赖。Windows 和 macOS 支持采集。macOS 上可将 `python` 换成 `python3`，读取窗口标题需要「屏幕录制」权限。Linux 可以查询已有账本，暂不支持采集。
 
-   ```bash
-   python -m focusledger db prune
-   ```
+```bash
+python -m pip install -e .
+```
 
-2. 打开报告页面，先显示最后一个有记录的日子（日期换成你自己的）：
+安装后回到上面的两条命令。`start` 和 `report` 会自动创建配置并初始化数据库。已有旧版数据时，先按 CLI 第 18 节备份，再运行新版。
 
-   ```bash
-   python -m focusledger report --date 2026-08-11
-   ```
 
-   在页面里试试：顶部日期栏切换日期；点 **Database** 看数据库大小和明细；在 **Ask the Analyst** 里点一个示例问题。详见第 8 节。
+### 看板打开后
 
-3. 在终端里向本地模型提问（第 13 节）：
+- **看不到今天的活动**　切换几个应用，等几秒再看。用 `python -m focusledger status` 查看是否暂停。登录自启和托盘设置见[第 15 节](#15-开机自启)。
+- **浏览器没有弹出**　复制终端打印的完整地址。也可以用 `python -m focusledger report --no-open` 只打印地址并保持服务运行。
+- **缺少 NumPy**　如果出现 `No module named 'numpy'`，在运行命令的同一 Python 环境里重新执行上面的安装命令。
+- **需要标记上班**　`python -m focusledger workday start` 设置工作日边界。看板和采集可以单独运行。
 
-   ```bash
-   python -m focusledger analyst ask "我有记录的最近 7 天，时间主要花在哪里？" --trace
-   ```
+### 按任务查找
 
-4. 让模型帮你改一天的数据，比如睡觉时屏幕一直没关的那一晚。在页面里问"8月11号的unknown全是在睡觉，帮我在数据库里面改了"，看一眼修改卡片，点 **Approve**，报告马上更新；点 **Undo** 就恢复原样。详见第 13 节"修改数据"。
+| 任务 | 章节 |
+|---|---|
+| 初始化、采集、停止、状态 | 1–4 |
+| 时间线、应用、注意力、看板和 HTML 导出 | 5–8 |
+| 工作日、分类、目标、分心提醒 | 9–12 |
+| 本地问答、记忆、评测、简报、MCP | 13 |
+| 日报、自启、采样和注意力配置 | 14–17 |
+| 备份、保留期、隐私维护、测试重置和常用流程 | 18–21 |
 
-5. 用完在终端按 `Ctrl+C` 停掉报告服务。
+### 升级已有账本
 
-本地模型的配置项如下。
-
-| 配置项 | 用在哪里 | 默认值 |
-|---|---|---|
-| `llm_analyst_model` | `analyst` 提问、报告页面的 Ask the Analyst | `qwen3.5:9b` |
-| `llm_model` | `review generate` 日报文字、`classify auto` 自动分类 | `qwen2.5:1.5b` |
-| `llm_embedding_model` | 可选的多语言文本检索 | `qwen3-embedding:0.6b` |
-
-`ollama list` 里没有的模型用不了：要么 `ollama pull <模型名>`，要么在配置文件（路径用 `python -m focusledger config path` 查）里把对应的值改成已经下载的模型。日报在模型不可用时会自动改用规则版，`classify auto` 则会直接报错提示。
+当前数据库版本为 **v12**。升级前先备份，详见第 18 节。运行 `python -m focusledger status` 会检查并迁移旧库。旧程序会拒绝打开较新的数据库。日常启动无需手动归档或重置。
 
 ## 1. 初始化
 
-第一次使用先初始化配置和数据库：
+如果想在采集前单独创建配置和数据库，可以先运行这条命令。
 
 ```bash
 python -m focusledger init
@@ -429,7 +428,17 @@ python -m focusledger distraction label <id> rabbit_hole
 
 ## 13. 本地 LLM
 
-日报的文字部分由本机小模型生成，走 Ollama 接口，数据不出机器、零费用、零 Python 依赖。
+本地模型的配置项如下。
+
+| 配置项 | 用在哪里 | 默认值 |
+|---|---|---|
+| `llm_analyst_model` | `analyst` 提问、报告页面的 Ask the Analyst | `qwen3.5:9b` |
+| `llm_model` | `review generate` 日报文字、`classify auto` 自动分类 | `qwen2.5:1.5b` |
+| `llm_embedding_model` | 可选的多语言文本检索 | `qwen3-embedding:0.6b` |
+
+`ollama list` 里没有的模型用不了：要么 `ollama pull <模型名>`，要么在配置文件（路径用 `python -m focusledger config path` 查）里把对应的值改成已经下载的模型。日报在模型不可用时会自动改用规则版，`classify auto` 则会直接报错提示。
+
+可以选用本机 Ollama 模型撰写日报。无论是否使用模型，统计数字都由 Python 计算。
 
 ```bash
 python -m focusledger llm status      # 检查是否可用，并给出安装指引
@@ -651,11 +660,50 @@ deliverable 进展、注意力与分心、复盘、明日计划、missing data�
 
 ## 15. 开机自启
 
+### Windows 日常使用
+
+在项目根目录，用准备长期保留的 Python 环境安装。已完成首次安装时，以下两条命令只需运行一次。
+
+```powershell
+python -m focusledger autostart install
+python -m focusledger tray --shortcut
+```
+
+- **更新重启后**　登录自己的 Windows 账户，通知区域会出现 **F** 图标。图标可能收在任务栏的上箭头里。未登录的时间不会被补录。
+- **现在就用**　运行 `python -m focusledger tray` 启动托盘和采集器。用命令行启动时终端会等待托盘退出。登录自启和桌面快捷方式都使用无控制台窗口的 `pythonw.exe`。
+- **打开看板**　单击托盘图标或双击桌面的 **FocusLedger**。等价命令是 `python -m focusledger tray --open`。即便没有采集器，也能看历史。右键“询问本地助手”会定位到看板的问答区。
+- **暂停**　右键选 15 分钟、1 小时、明天零点或直到手动恢复。等图标显示“已暂停”再进行私密操作。暂停期间只更新心跳，跳过前台窗口和键鼠空闲检测。暂停设置保留到下次登录。
+- **恢复**　托盘“恢复采集”会清除暂停并按需启动采集器。桌面入口只打开看板时，可以右键“启动采集”。
+- **退出**　右键“退出并停止采集”会关闭托盘及其看板服务，并请求此账本的采集器停止。已设置的登录自启依然有效。要长期关闭，先取消勾选“登录时自动启动”。
+
+### 命令行控制
+
 ```bash
-python -m focusledger autostart install     # macOS launchd / Windows 计划任务 / Linux systemd
+python -m focusledger pause 15
+python -m focusledger pause 60
+python -m focusledger pause tomorrow
+python -m focusledger pause
+python -m focusledger resume
+```
+
+上述前四行是四种可选时长。无参数时一直暂停到手动恢复。CLI 的 `resume` 只清除暂停。若采集器已经停止，请再运行 `start --background`。暂停状态下执行单次或限次采集会直接退出。
+
+### 核对和撤销
+
+```bash
 python -m focusledger autostart status
+python -m focusledger status
+```
+
+第一条检查是否注册。第二条看采集器心跳。正常采集时应看到 `status: running`、`stale: false`，暂停时显示 `paused`。Windows 登录任务名为 `FocusLedgerAgent`。登录自启与桌面入口都记录安装时的解释器、工作目录和数据目录。移动仓库、更换虚拟环境或更换账本路径后，请重新运行本节开头的两条命令。升级旧版前，请先停止仍在运行的旧采集器。
+
+要取消自启，请运行下方命令。它不会停止当前采集。桌面快捷方式可单独删除，账本保留。
+
+```bash
 python -m focusledger autostart uninstall
 ```
+
+macOS 的自启使用 launchd。Linux 提供 systemd 用户服务注册，桌面采集尚未实现。托盘和快捷方式仅支持 Windows。
 
 ## 16. 修改采样间隔
 

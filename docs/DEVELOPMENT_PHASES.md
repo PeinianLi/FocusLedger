@@ -1,6 +1,13 @@
 # Fole Development Phases
 
-[中文版](DEVELOPMENT_PHASES_ZH.md) · Related proposal: [`PROJECT_PROPOSAL.md`](PROJECT_PROPOSAL.md)
+[中文版](DEVELOPMENT_PHASES_ZH.md) · Related proposal: [`PROJECT_PROPOSAL.md`](PROJECT_PROPOSAL.md) · [Current architecture](ARCHITECTURE.md) · [CLI guide](CLI_USAGE.md)
+
+**Try the current implementation.** After [installation](../README.md#first-installation), run the collector and dashboard in one terminal. These commands run FocusLedger on a single computer. The multi-device capabilities below are planned for Fole.
+
+```bash
+python -m focusledger start --background
+python -m focusledger report
+```
 
 Fole develops through three product capabilities:
 
@@ -14,13 +21,13 @@ The initial deployment is deliberately narrow: one user, one home computer, and 
 
 ## Starting Point
 
-The phases build on FocusLedger, which already runs as a single-device node. Where each phase stands today:
+Each row separates the behavior available in this checkout from the planned extension.
 
-| Phase | Already in place | Not started |
+| Phase | Implemented in FocusLedger | Planned for Fole |
 |---|---|---|
-| A — Companion Fabric | Local configuration; a local conversation UI (the analyst in the CLI and the report page); pluggable local models through Ollama; an inspectable timeline; `device_id` on samples; a versioned local schema | Pairing and revocation, Fole Home, encrypted synchronization, shared goals and memory across devices, provenance and conflict handling, a permission registry |
-| B — Ambient Intelligence | Opt-in activity and idle sensing; corrections that re-explain history; distraction alerts with thresholds and cooldowns; explanations through recorded tool calls and grounding checks; replayable evaluation (`analyst eval`) | A user-level context from several devices, hypotheses with confidence and expiry, interruption budgets, cross-device routing and deduplication |
-| C — Trusted Agency | Read-only tools with typed arguments, which the model can call but never use to change anything | Any action tool, approval and undo, scoped permissions, remote approval, receipts, emergency stop |
+| A · Companion Fabric | Desktop collection, Windows sign-in task and tray, CLI, browser dashboard, SQLite ledger, local Ollama Q&A and editable Markdown memory | Pairing, revocation, Fole Home, encrypted sync, shared goals and memory, provenance and conflict resolution |
+| B · Ambient Intelligence | Idle-based attention estimates, rule-based alerts with cooldowns, recent activity briefs and synthetic evaluation with `analyst bench` | Cross-device context, personalized timing, interruption budgets, routing and deduplication |
+| C · Trusted Agency | Read-only MCP with disclosure levels. Users can approve and undo the local analyst’s absence and classification proposals. | Cross-device authorization, tools that act on external systems, remote approval, receipts and emergency stop |
 
 ## Phase A — Companion Fabric
 
