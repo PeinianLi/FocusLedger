@@ -284,6 +284,8 @@
     var agent = props.agent, isStatic = props.isStatic;
     if (isStatic) return html`<span className="live-pill"><span className="dot"></span>Snapshot</span>`;
     if (!agent || agent.status === "unknown") return html`<span className="live-pill"><span className="dot"></span>No agent</span>`;
+    if (agent.status === "paused" && !agent.stale) return html`<span className="live-pill"><span className="dot"></span>Paused</span>`;
+    if (agent.status === "stopped") return html`<span className="live-pill"><span className="dot"></span>Stopped</span>`;
     var stale = agent.stale;
     return html`<span className=${"live-pill " + (stale ? "stale" : "on")}>
       <span className="dot"></span>${stale ? "Agent stale" : "Live"}
@@ -1501,7 +1503,10 @@
       return function () { alive = false; clearTimeout(timer); };
     }, [job]);
 
-    var foldState = useState(function () { return readFlag("fl.analyst.folded"); });
+    var foldState = useState(function () { return location.hash !== "#analyst" && readFlag("fl.analyst.folded"); });
+    useEffect(function () {
+      if (location.hash === "#analyst") document.getElementById("analyst")?.scrollIntoView();
+    }, []);
     var folded = foldState[0], setFolded = foldState[1];
     function toggleFold() { setFolded(!folded); writeFlag("fl.analyst.folded", !folded); }
 
@@ -1541,7 +1546,7 @@
     }
 
     var unavailable = models && !models.available;
-    return html`<section className=${"panel analyst" + (folded ? " folded" : "")}>
+    return html`<section id="analyst" className=${"panel analyst" + (folded ? " folded" : "")}>
       <header>
         <h2>
           <button type="button" className="fold-btn" aria-expanded=${!folded} onClick=${toggleFold}

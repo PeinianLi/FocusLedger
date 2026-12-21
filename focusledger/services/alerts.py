@@ -185,7 +185,7 @@ def _notify_windows(title: str, message: str) -> bool:  # pragma: no cover - win
     )
     result = subprocess.run(
         ["powershell", "-NoProfile", "-Command", script],
-        check=False, capture_output=True, timeout=10,
+        check=False, capture_output=True, timeout=10, creationflags=subprocess.CREATE_NO_WINDOW,
     )
     return result.returncode == 0
 

@@ -116,37 +116,84 @@ def _status_launchd() -> AutostartStatus:
 # --------------------------------------------------------------------------
 # Windows — Task Scheduler
 # --------------------------------------------------------------------------
-def _install_schtasks(config) -> AutostartStatus:  # pragma: no cover - windows only
-    command = " ".join(f'"{part}"' for part in _agent_command(config))
-    result = subprocess.run(
-        ["schtasks", "/Create", "/F", "/SC", "ONLOGON", "/TN", TASK_NAME, "/TR", command],
-        check=False, capture_output=True,
-    )
-    if result.returncode != 0:
-        detail = result.stderr.decode("utf-8", "replace").strip()
-        raise AutostartError(f"schtasks /Create failed: {detail or result.returncode}")
-    return AutostartStatus(True, True, "Windows (Task Scheduler)", TASK_NAME, "registered")
+def windows_launch(data_dir: Path, *, dashboard: bool = False) -> tuple[str, str, str]:
+    """Use the installing interpreter even if Windows starts us from System32."""
+    executable = Path(_python_executable()).with_name("pythonw.exe")
+    if not executable.is_file():
+        raise AutostartError(f"Windowless Python not found: {executable}")
+    args = ["-m", "focusledger", "tray", "--data-dir", str(data_dir.resolve())]
+    if dashboard:
+        args.append("--open")
+    return str(executable), subprocess.list2cmdline(args), str(Path(__file__).resolve().parents[2])
 
 
-def _uninstall_schtasks() -> AutostartStatus:  # pragma: no cover - windows only
-    result = subprocess.run(
-        ["schtasks", "/Delete", "/F", "/TN", TASK_NAME], check=False, capture_output=True
-    )
-    installed = result.returncode != 0
-    return AutostartStatus(
-        True, installed, "Windows (Task Scheduler)", TASK_NAME,
-        "removed" if not installed else "was not installed",
-    )
+def _configure_task(task, user: str, command: tuple[str, str, str]) -> None:
+    task.RegistrationInfo.Description = "FocusLedger desktop collector and notification area controls"
+    task.Principal.UserId = user
+    task.Principal.LogonType = 3  # TASK_LOGON_INTERACTIVE_TOKEN, no saved password
+    task.Principal.RunLevel = 0  # least privilege
+    trigger = task.Triggers.Create(9)  # TASK_TRIGGER_LOGON
+    trigger.UserId = user
+    trigger.Enabled = True
+    settings = task.Settings
+    settings.Enabled = True
+    settings.DisallowStartIfOnBatteries = False
+    settings.StopIfGoingOnBatteries = False
+    settings.ExecutionTimeLimit = "PT0S"
+    settings.MultipleInstances = 2  # IgnoreNew
+    settings.RestartInterval = "PT1M"
+    settings.RestartCount = 3
+    action = task.Actions.Create(0)  # TASK_ACTION_EXEC
+    action.Path, action.Arguments, action.WorkingDirectory = command
 
 
-def _status_schtasks() -> AutostartStatus:  # pragma: no cover - windows only
-    result = subprocess.run(
-        ["schtasks", "/Query", "/TN", TASK_NAME], check=False, capture_output=True
-    )
-    return AutostartStatus(
-        True, result.returncode == 0, "Windows (Task Scheduler)", TASK_NAME,
-        "registered" if result.returncode == 0 else "not installed",
-    )
+def _windows_task(operation: str, config=None) -> AutostartStatus:
+    name = "Windows (Task Scheduler)"
+    try:
+        import pythoncom
+        import pywintypes
+        import win32api
+        import win32con
+        import win32security
+        from win32com.client.dynamic import Dispatch
+
+        scheduler = Dispatch("Schedule.Service")
+        scheduler.Connect()
+        root = scheduler.GetFolder("\\")
+        try:
+            existing = root.GetTask(TASK_NAME)
+        except pywintypes.com_error as exc:
+            codes = (exc.hresult, exc.excepinfo[-1] if exc.excepinfo else 0)
+            if not any(code and code & 0xFFFFFFFF == 0x80070002 for code in codes):
+                raise
+            existing = None
+        if existing is not None:
+            actions = existing.Definition.Actions
+            if actions.Count != 1 or "focusledger" not in actions.Item(1).Arguments.lower():
+                raise AutostartError(f"Unrelated scheduled task named {TASK_NAME}")
+        if operation == "install":
+            # Avoid translating a Microsoft/Entra sign-in to an ambiguous local name.
+            token = win32security.OpenProcessToken(win32api.GetCurrentProcess(), win32con.TOKEN_QUERY)
+            try:
+                sid = win32security.GetTokenInformation(token, win32security.TokenUser)[0]
+                user = win32security.ConvertSidToStringSid(sid)
+            finally:
+                token.Close()
+            task = scheduler.NewTask(0)
+            _configure_task(task, user, windows_launch(config.data_dir))
+            root.RegisterTaskDefinition(TASK_NAME, task, 6, pythoncom.Empty, pythoncom.Empty, 3)
+            existing = root.GetTask(TASK_NAME)
+        elif operation == "uninstall" and existing is not None:
+            root.DeleteTask(TASK_NAME, 0)
+            return AutostartStatus(True, False, name, TASK_NAME, "removed")
+        if existing is None:
+            return AutostartStatus(True, False, name, TASK_NAME, "not installed")
+        enabled = bool(existing.Enabled)
+        return AutostartStatus(True, enabled, name, TASK_NAME, "registered" if enabled else "disabled")
+    except Exception as exc:
+        if operation == "status":
+            return AutostartStatus(True, False, name, TASK_NAME, f"query failed: {exc}")
+        raise AutostartError(f"Task Scheduler {operation} failed: {exc}") from exc
 
 
 # --------------------------------------------------------------------------
@@ -218,7 +265,7 @@ def install(config) -> AutostartStatus:
     if system == "Darwin":
         return _install_launchd(config)
     if system == "Windows":
-        return _install_schtasks(config)
+        return _windows_task("install", config)
     if system == "Linux":
         return _install_systemd(config)
     raise AutostartError(f"autostart is not supported on {system}")
@@ -229,7 +276,7 @@ def uninstall() -> AutostartStatus:
     if system == "Darwin":
         return _uninstall_launchd()
     if system == "Windows":
-        return _uninstall_schtasks()
+        return _windows_task("uninstall")
     if system == "Linux":
         return _uninstall_systemd()
     raise AutostartError(f"autostart is not supported on {system}")
@@ -240,7 +287,7 @@ def status() -> AutostartStatus:
     if system == "Darwin":
         return _status_launchd()
     if system == "Windows":
-        return _status_schtasks()
+        return _windows_task("status")
     if system == "Linux":
         return _status_systemd()
     return AutostartStatus(False, False, system, None, "unsupported platform")

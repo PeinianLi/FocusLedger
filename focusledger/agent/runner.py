@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import logging
 import time
+from contextlib import closing
 from datetime import date, datetime, timezone, tzinfo
 from dataclasses import dataclass
 
+from focusledger.agent.control import collector_lock, paused_until
 from focusledger.agent.heartbeat import HeartbeatThrottle, write_heartbeat
 from focusledger.config import AppConfig
 from focusledger.db.connection import connect
@@ -30,7 +32,16 @@ class AgentRunOptions:
     max_samples: int | None = None
 
 
-def run_agent(config: AppConfig, options: AgentRunOptions) -> None:
+def run_agent(config: AppConfig, options: AgentRunOptions) -> bool:
+    """Only the lock owner can reset the stop flag or take samples."""
+    with collector_lock(config.database_path) as acquired:
+        if not acquired:
+            return False
+        _collect(config, options)
+        return True
+
+
+def _collect(config: AppConfig, options: AgentRunOptions) -> None:
     adapter = get_platform_adapter()
     attention_policy = AttentionPolicy.from_config(config)
     attention_policy.validate()
@@ -44,9 +55,9 @@ def run_agent(config: AppConfig, options: AgentRunOptions) -> None:
 
     heartbeats = HeartbeatThrottle()
 
-    with connect(config.database_path) as conn:
+    with closing(connect(config.database_path)) as conn:
         set_setting(conn, "agent_stop_requested", "false")
-        heartbeats.beat(conn, device_id=config.device_id, message="agent started")
+        next_sample = 0.0
         last_retention_date: date | None = None
         next_retention_attempt = 0.0
 
@@ -54,6 +65,24 @@ def run_agent(config: AppConfig, options: AgentRunOptions) -> None:
             if get_setting(conn, "agent_stop_requested", "false") == "true":
                 write_heartbeat(conn, device_id=config.device_id, status="stopped", message="stop requested")
                 break
+
+            until = paused_until(conn)
+            if until:
+                tracker.reset()
+                if options.once or options.max_samples is not None:
+                    write_heartbeat(conn, device_id=config.device_id, status="stopped",
+                                    message="sampling skipped while paused")
+                    break
+                heartbeats.beat(conn, device_id=config.device_id, status="paused", message=until)
+                next_sample = 0.0
+                time.sleep(1)
+                continue
+
+            # Listen for stop/pause even when configured to sample infrequently.
+            remaining = next_sample - time.monotonic()
+            if remaining > 0:
+                time.sleep(min(1.0, remaining))
+                continue
 
             current_local_date = _system_local_date()
             monotonic_now = time.monotonic()
@@ -86,6 +115,9 @@ def run_agent(config: AppConfig, options: AgentRunOptions) -> None:
                         monotonic_now + RETENTION_RETRY_SECONDS
                     )
 
+            # Retention can take time. Recheck privacy controls before either sensor.
+            if paused_until(conn) or get_setting(conn, "agent_stop_requested") == "true":
+                continue
             try:
                 snapshot = adapter.get_active_window()
                 idle_seconds = _read_idle_seconds(adapter)
@@ -108,7 +140,7 @@ def run_agent(config: AppConfig, options: AgentRunOptions) -> None:
                 write_heartbeat(conn, device_id=config.device_id, status="stopped", message="agent completed")
                 break
 
-            time.sleep(config.poll_interval_seconds)
+            next_sample = time.monotonic() + config.poll_interval_seconds
 
 
 def _system_local_date(
@@ -180,17 +212,12 @@ def _read_idle_seconds(adapter) -> float | None:
 
 
 def request_stop(config: AppConfig) -> None:
-    with connect(config.database_path) as conn:
+    with closing(connect(config.database_path)) as conn:
         set_setting(conn, "agent_stop_requested", "true")
 
 
-def request_start(config: AppConfig) -> None:
-    with connect(config.database_path) as conn:
-        set_setting(conn, "agent_stop_requested", "false")
-
-
 def mark_agent_stopped(config: AppConfig, message: str) -> None:
-    with connect(config.database_path) as conn:
+    with closing(connect(config.database_path)) as conn:
         write_heartbeat(
             conn,
             device_id=config.device_id,

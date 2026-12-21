@@ -7,6 +7,7 @@ it back.
 from __future__ import annotations
 
 import argparse
+from contextlib import closing
 from datetime import date, datetime
 
 from focusledger.config import AppConfig, ensure_config, load_config
@@ -18,7 +19,7 @@ from focusledger.services import workday as workday_service
 
 def ensure_initialized() -> AppConfig:
     cfg = ensure_config()
-    with connect(cfg.database_path) as conn:
+    with closing(connect(cfg.database_path)) as conn:
         try:
             apply_migrations(conn)
         except SchemaTooNewError as exc:

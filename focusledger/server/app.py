@@ -628,7 +628,7 @@ def _agent_status(conn, config: AppConfig) -> dict[str, object]:
         "status": str(heartbeat["status"]),
         "timestamp": timestamp,
         "age_seconds": age,
-        "stale": bool(heartbeat["status"] != "running" or (age is not None and age > stale_after)),
+        "stale": bool(heartbeat["status"] not in ("running", "paused") or (age is not None and age > stale_after)),
         "pid": heartbeat.get("pid"),
         "poll_interval_seconds": config.poll_interval_seconds,
         "pending_archive_days": pending,

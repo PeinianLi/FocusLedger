@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 
 from focusledger.cli_support import ensure_initialized, print_kv
 from focusledger.services import autostart as autostart_service
@@ -80,7 +81,9 @@ def _register_autostart(subparsers) -> None:
 
 
 def cmd_autostart_install(args: argparse.Namespace) -> None:
-    cfg = ensure_initialized()
+    # Registering a login item must not migrate or open the user's ledger.
+    from focusledger.config import build_default_config
+    cfg = build_default_config() if sys.platform == "win32" else ensure_initialized()
     try:
         status = autostart_service.install(cfg)
     except autostart_service.AutostartError as exc:

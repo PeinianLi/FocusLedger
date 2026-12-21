@@ -5,15 +5,16 @@ import webbrowser
 import os
 import subprocess
 import sys
+from contextlib import closing
 from dataclasses import replace
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+from focusledger.agent.control import collector_running, pause, resume
 from focusledger.agent.heartbeat import heartbeat_stale_after, latest_heartbeat
 from focusledger.agent.runner import (
     AgentRunOptions,
     mark_agent_stopped,
-    request_start,
     request_stop,
     run_agent,
 )
@@ -56,6 +57,18 @@ def build_parser() -> argparse.ArgumentParser:
     start_parser.add_argument("--background", action="store_true", help="Start the agent in the background.")
     start_parser.add_argument("--background-child", action="store_true", help=argparse.SUPPRESS)
     start_parser.set_defaults(func=cmd_start)
+
+    pause_parser = subparsers.add_parser("pause", help="Suspend sampling until resumed or a deadline.")
+    pause_parser.add_argument("duration", choices=("15", "60", "tomorrow", "forever"),
+                              nargs="?", default="forever")
+    pause_parser.set_defaults(func=cmd_pause)
+    subparsers.add_parser("resume", help="Clear the sampling pause.").set_defaults(func=cmd_resume)
+    tray = subparsers.add_parser("tray", help="Run the Windows notification area app.")
+    action = tray.add_mutually_exclusive_group()
+    action.add_argument("--open", action="store_true", help="Open the dashboard without starting collection.")
+    action.add_argument("--shortcut", action="store_true", help="Create the Windows desktop shortcut.")
+    tray.add_argument("--data-dir", help=argparse.SUPPRESS)
+    tray.set_defaults(func=cmd_tray)
 
     stop_parser = subparsers.add_parser("stop", help="Ask the running agent to stop.")
     stop_parser.set_defaults(func=cmd_stop)
@@ -223,16 +236,43 @@ def cmd_start(args: argparse.Namespace) -> None:
         launch_background_agent(cfg)
         return
 
-    request_start(cfg)
     options = AgentRunOptions(once=args.once, max_samples=args.max_samples)
     print("Starting FocusLedger agent. Press Ctrl+C to stop.")
     print(f"Database: {cfg.database_path}")
     print(f"Poll interval: {cfg.poll_interval_seconds}s")
     try:
-        run_agent(cfg, options)
+        if not run_agent(cfg, options):
+            print("FocusLedger collector is already running.")
     except KeyboardInterrupt:
         mark_agent_stopped(cfg, "interrupted by user")
         print("Stopping FocusLedger agent.")
+
+
+def cmd_pause(args: argparse.Namespace) -> None:
+    cfg = ensure_initialized()
+    with closing(connect(cfg.database_path)) as conn:
+        print("Pause requested:", pause(conn, args.duration))
+
+
+def cmd_resume(args: argparse.Namespace) -> None:
+    cfg = ensure_initialized()
+    with closing(connect(cfg.database_path)) as conn:
+        resume(conn)
+    print("Pause cleared. If the collector was stopped, use start.")
+
+
+def cmd_tray(args: argparse.Namespace) -> None:
+    if sys.platform != "win32":
+        raise SystemExit("The notification area app is available on Windows only.")
+    if args.data_dir:
+        os.environ["FOCUSLEDGER_DATA_DIR"] = args.data_dir
+    from focusledger.windows import create_shortcut, run_tray
+    if args.shortcut:
+        print("Shortcut:", create_shortcut())
+        return
+    cfg = ensure_initialized()
+    configure_logging(cfg)
+    run_tray(cfg, open_dashboard=args.open)
 
 
 def cmd_stop(args: argparse.Namespace) -> None:
@@ -261,7 +301,7 @@ def cmd_status(args: argparse.Namespace) -> None:
     age_seconds = heartbeat_age_seconds(str(heartbeat["timestamp"]))
     stale_after = heartbeat_stale_after(cfg.poll_interval_seconds)
     print(f"  age_seconds: {age_seconds:.1f}")
-    if heartbeat["status"] == "running" and age_seconds > stale_after:
+    if heartbeat["status"] in ("running", "paused") and age_seconds > stale_after:
         print(f"  stale: true (no heartbeat within {stale_after}s)")
     else:
         print("  stale: false")
@@ -686,7 +726,9 @@ def ensure_initialized():
 
 
 def launch_background_agent(cfg: AppConfig) -> None:
-    request_start(cfg)
+    if collector_running(cfg.database_path):
+        print("FocusLedger collector is already running.")
+        return
     project_root = Path(__file__).resolve().parents[1]
     stdout_path = cfg.data_dir / "agent.stdout.log"
     stderr_path = cfg.data_dir / "agent.stderr.log"
