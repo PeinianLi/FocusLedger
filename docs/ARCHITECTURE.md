@@ -1,6 +1,6 @@
 # FocusLedger architecture
 
-[中文](ARCHITECTURE_ZH.md) · [Project overview](../README.md) · [CLI guide](CLI_USAGE.md) · [Source](../focusledger/)
+[Simplified Chinese](ARCHITECTURE_ZH.md) · [Project overview](../README.md) · [CLI guide](CLI_USAGE.md) · [Source](../focusledger/)
 
 ## Run the two processes
 

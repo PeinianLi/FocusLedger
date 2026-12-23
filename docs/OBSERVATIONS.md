@@ -1,6 +1,6 @@
 # Compare bank, mail and screen records on one day
 
-[简体中文](OBSERVATIONS_ZH.md) · [Project overview](../README.md) · [CLI guide](CLI_USAGE.md)
+[Simplified Chinese](OBSERVATIONS_ZH.md) · [Project overview](../README.md) · [CLI guide](CLI_USAGE.md)
 
 Run these examples from the project root in Windows PowerShell. Start with a fictional statement. Check the preview counts before adding `--apply`.
 

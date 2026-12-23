@@ -1,6 +1,6 @@
 # FocusLedger CLI guide
 
-[中文](CLI_USAGE_ZH.md) · [Project overview](../README.md) · [Architecture and source](ARCHITECTURE.md)
+[Simplified Chinese](CLI_USAGE_ZH.md) · [Project overview](../README.md) · [Architecture and source](ARCHITECTURE.md)
 
 ## Start the collector and open the dashboard
 
@@ -17,7 +17,7 @@ Press `Ctrl+C` in the dashboard terminal to stop the web server. The collector k
 
 ### Optional Windows screenshots
 
-Enable under **感知器管理 → 屏幕截图** after reviewing which displays to capture. Restart pre-upgrade tray and dashboard processes first. View the encrypted images using the tray or `python -m focusledger.services.screen_viewer`. The dashboard can stop capture and clear the local frame cache. Saved notes and external archive copies remain until separately removed. [Storage and privacy](SCREENSHOTS.md).
+Enable under **Sensors → Screenshots** after reviewing which displays to capture. Restart pre-upgrade tray and dashboard processes first. View the encrypted images using the tray or `python -m focusledger.services.screen_viewer`. The dashboard can stop capture and clear the local frame cache. Saved notes and external archive copies remain until separately removed. [Storage and privacy](SCREENSHOTS.md).
 
 ### First installation
 
@@ -254,9 +254,9 @@ FocusLedger report server running.
   press Ctrl+C to stop
 ```
 
-Overview opens by default and refreshes local summaries every 30 seconds. **桌面活动** opens the live activity timeline and keeps the zoom level as new samples arrive. With `--date` the browser opens Activity on that date. A standalone HTML export contains only the activity snapshot. `Ctrl+C` stops the server.
+Overview opens by default and refreshes local summaries every 30 seconds. **Desktop activity** opens the live activity timeline and keeps the zoom level as new samples arrive. With `--date` the browser opens Activity on that date. A standalone HTML export contains only the activity snapshot. `Ctrl+C` stops the server.
 
-**电子邮件** reads stored mail counts. Explicitly allow manual Outlook access to discover, link or sync accounts. Refreshing a page does not contact Outlook. To inspect specific messages, enable mail history, manual access and **AI 只读查信** under **权限管理 → 电子邮件**. Open **AI 分析**, ask “What emails did I receive yesterday?” and click **读这封** for a source excerpt. Only the live dashboard supports this workflow. **感知器管理** lets you pause and resume collection. **权限管理** controls dashboard permissions independently of CLI, MCP and analyst settings. If a tray process started before the upgrade still serves the old API, run `python -m focusledger report` in a new terminal.
+**Mail** reads stored mail counts. Explicitly allow manual Outlook access to discover, link or sync accounts. Refreshing a page does not contact Outlook. To inspect specific messages, enable mail history, manual access and **Read-only AI access** under **Permissions → Mail**. Open **AI Analysis**, ask “What emails did I receive yesterday?” and click **Read this message** for a source excerpt. Only the live dashboard supports this workflow. **Sensors** lets you pause and resume collection. **Permissions** controls dashboard permissions independently of CLI, MCP and analyst settings. If a tray process started before the upgrade still serves the old API, run `python -m focusledger report` in a new terminal.
 
 Common options:
 
@@ -279,7 +279,7 @@ API calls must also carry this server's own address in the `Host` header, so a w
 
 ### Ask the local model from the page (Ask the Analyst)
 
-In **AI 分析**, press `Enter` to send or `Shift+Enter` for a new line. Enter during IME composition only confirms the candidate. `Ctrl+Enter` and `Cmd+Enter` still work.
+In **AI Analysis**, press `Enter` to send or `Shift+Enter` for a new line. Enter during IME composition only confirms the candidate. `Ctrl+Enter` and `Cmd+Enter` still work.
 
 **Optional dictation** works in the live dashboard. Click the microphone and allow microphone access. Mandarin and English appear at the cursor, replacing any selection. Click stop to edit, press Enter or the send arrow to finish and submit, or press Esc to restore the draft. Hiding or leaving the page cancels capture. Each session lasts up to two minutes.
 
@@ -699,7 +699,7 @@ python -m focusledger tray --shortcut
 
 ### Test Windows notifications
 
-Use **发送测试通知** in the running tray or run the following command.
+Use **Send a test notification** in the running tray or run the following command.
 
 ```powershell
 python -m focusledger tray --test-notification
@@ -707,7 +707,7 @@ python -m focusledger tray --test-notification
 
 This signals the tray for the same data directory. It does not start a collector or consume a daily reminder. Acknowledgment means the tray called the Windows API. Windows notification and Do Not Disturb settings control banner visibility.
 
-**Windows 主动提醒** toggles desktop suggestions (off by default). While collection is running and the desktop is unlocked, the tray checks permitted local summaries after about a minute and then every five minutes, without syncing mail. It sends at most one notice per source per local day between 08:00 and 22:00, spaced at least two hours apart. The bell on Overview and AI Analysis shows details. Escape and the close button collapse the panel. **今天不再提醒** mutes the source in both places through the rest of the day.
+**Windows reminders** toggles desktop suggestions (off by default). While collection is running and the desktop is unlocked, the tray checks permitted local summaries after about a minute and then every five minutes, without syncing mail. It sends at most one notice per source per local day between 08:00 and 22:00, spaced at least two hours apart. The bell on Overview and AI Analysis shows details. Escape and the close button collapse the panel. **Dismiss for today** mutes the source in both places through the rest of the day.
 
 
 - **After an update** sign in to your own account and look for the **F** icon in the notification area, possibly under the overflow arrow. Time before sign-in is left unrecorded.

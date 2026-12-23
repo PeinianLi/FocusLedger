@@ -252,4 +252,4 @@ python -m compileall focusledger tests
 
 修改 [README 绘图脚本](docs/render_readme.py)后，运行 `python docs/render_readme.py` 即可重新生成中英文封面和深浅色架构图。脚本只依赖 Python 标准库，不读取个人账本。
 
-用 [预览生成器](docs/preview/README.md) 可以把中英文 README 和七份配套指南打包成一个离线网页。切换语言时会留在当前章节。
+用 [预览生成器](docs/preview/README_ZH.md) 可以把中英文 README 和七份配套指南打包成一个离线网页。切换语言时会留在当前章节。

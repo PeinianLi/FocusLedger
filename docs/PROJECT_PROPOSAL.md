@@ -1,6 +1,6 @@
 # Fole Project Proposal
 
-[中文版](PROJECT_PROPOSAL_ZH.md) · Related: [Development phases](DEVELOPMENT_PHASES.md) · [Current architecture](ARCHITECTURE.md) · [CLI guide](CLI_USAGE.md)
+[Simplified Chinese](PROJECT_PROPOSAL_ZH.md) · Related: [Development phases](DEVELOPMENT_PHASES.md) · [Current architecture](ARCHITECTURE.md) · [CLI guide](CLI_USAGE.md)
 
 **Try the current implementation.** After [installation](../README.md#first-installation), run the collector and dashboard in one terminal. These commands run FocusLedger on a single computer. The multi-device capabilities below are planned for Fole.
 

@@ -54,8 +54,16 @@ def load_image(path, images):
     return key
 
 
+def check_english(text, source):
+    if re.search(r"[\u3000-\u303f\u3400-\u9fff\uf900-\ufaff\uff00-\uffef]", text):
+        raise ValueError(f"Unexpected CJK text in English content from {source}")
+
+
 def parse(path, lang, key, images, links):
-    soup = BeautifulSoup(MD.render(path.read_text(encoding="utf-8")), "html.parser")
+    source = path.read_text(encoding="utf-8")
+    if lang == "en":
+        check_english(source, path.name)
+    soup = BeautifulSoup(MD.render(source), "html.parser")
     # The reader's persistent language and section controls replace GitHub's static switch.
     if key == "home":
         soup.select_one("p[align] br").replace_with("")
@@ -102,6 +110,15 @@ def parse(path, lang, key, images, links):
         else:
             a["href"] = target.as_uri() + ("#" + url.fragment if url.fragment else "")
 
+    # Text inside a PNG is opaque to the Markdown renderer. Require an explicit
+    # language variant for workspace captures and check both SVG theme variants.
+    if lang == "en":
+        for tag in soup.select("img[src], source[srcset]"):
+            asset_path = path.parent / (tag.get("src") or tag["srcset"])
+            if asset_path.name.startswith("workspace-") and not asset_path.name.endswith("-en.png"):
+                raise ValueError(f"Expected English workspace image in {path.name}")
+            if asset_path.suffix == ".svg":
+                check_english(asset_path.read_text(encoding="utf-8"), asset_path.name)
     for source in soup.select("picture source"):
         source.parent.img["data-dark"] = load_image((path.parent / source["srcset"]).resolve(), images)
         source.decompose()

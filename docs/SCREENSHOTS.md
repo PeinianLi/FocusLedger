@@ -1,12 +1,12 @@
 # Windows screen capture and local playback
 
-[简体中文](SCREENSHOTS_ZH.md) · [Project overview](../README.md) · [CLI guide](CLI_USAGE.md)
+[Simplified Chinese](SCREENSHOTS_ZH.md) · [Project overview](../README.md) · [CLI guide](CLI_USAGE.md)
 
-**First use.** Open **Sensors → Screenshots** (感知器管理 → 屏幕截图). Check the display list, choose all displays or primary only and review the confirmation before enabling capture. The default is off, including for upgrades. Sampling runs only while the desktop collector runs. The all-displays setting also includes monitors connected later.
+**First use.** Open **Sensors → Screenshots**. Check the display list, choose all displays or primary only and review the confirmation before enabling capture. The default is off, including for upgrades. Sampling runs only while the desktop collector runs. The all-displays setting also includes monitors connected later.
 
 **After an upgrade.** Exit the old tray app and stop collection, then run `python -m focusledger tray` from the project folder. For a standalone collector, stop the old process and follow the [two startup commands](../README.md#start-the-collector-and-open-the-dashboard). Restart old dashboard servers too.
 
-**Review.** Choose **回看本机截图** from the tray or run the following command. Use the arrow keys to navigate, filter by monitor, click **最新** to refresh or press Esc to close. The collector attempts to skip the visible viewer. Close any already displayed images yourself.
+**Review.** Choose **Review local screenshots** from the tray or run the following command. Use the arrow keys to navigate, filter by monitor, click **Latest** to refresh or press Esc to close. The collector attempts to skip the visible viewer. Close any already displayed images yourself.
 
 ```powershell
 python -m focusledger.services.screen_viewer
@@ -34,11 +34,11 @@ At 100 KiB per saved frame, two displays over eight hours at 30-second intervals
 
 ## Event review and local notes
 
-In the viewer, select **整理事件** to check foreground apps around frames in the preceding five minutes. Simultaneous displays count once. Matching uses the previous three seconds on this device and splits gaps longer than 150 seconds. The foreground app may be on a different display. These records cannot prove that you read a document or submitted a form.
+In the viewer, select **Review events** to check foreground apps around frames in the preceding five minutes. Simultaneous displays count once. Matching uses the previous three seconds on this device and splits gaps longer than 150 seconds. The foreground app may be on a different display. These records cannot prove that you read a document or submitted a form.
 
-Choose **识别本张截图的文字** for local Windows OCR on one frame. It prefers Simplified Chinese and falls back to an available user language. OCR text is for inspection. It neither runs instructions nor automatically populates a note. Closing a draft saves nothing.
+Choose **Recognize text in this frame** for local Windows OCR on one frame. It prefers Simplified Chinese and falls back to an available user language. OCR text is for inspection. It neither runs instructions nor automatically populates a note. Closing a draft saves nothing.
 
-Only **确认保存本机笔记** saves the edited text (1–500 characters), time and frame reference. Windows DPAPI protects note text in `screenshots/event-notes.sqlite3`, a separate database without images. **Deleting or expiring frames leaves notes intact.** Delete individual notes in **事件笔记**. Notes have no automatic expiry and stay out of chats, profiles, search and reports.
+Only **Save local note** saves the edited text (1–500 characters), time and frame reference. Windows DPAPI protects note text in `screenshots/event-notes.sqlite3`, a separate database without images. **Deleting or expiring frames leaves notes intact.** Delete individual notes in **Event notes**. Notes have no automatic expiry and stay out of chats, profiles, search and reports.
 
 ## Local replay
 

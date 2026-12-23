@@ -1,6 +1,6 @@
 # Personal backtesting and multiple mailboxes
 
-[简体中文](PERSONAL_BENCH_ZH.md) · [Project overview](../README.md) · [CLI guide](CLI_USAGE.md)
+[Simplified Chinese](PERSONAL_BENCH_ZH.md) · [Project overview](../README.md) · [CLI guide](CLI_USAGE.md)
 
 Desktop backtesting asks how well earlier behavior predicts another day. Mail statistics track incoming and outgoing messages by account. They run independently. Starting desktop collection or opening the dashboard does not trigger an Outlook read.
 
@@ -10,11 +10,11 @@ Desktop backtesting asks how well earlier behavior predicts another day. Mail st
 python -m focusledger report
 ```
 
-![Weekly counts for two fictional accounts in the Mail view](images/workspace-mail.png)
+![Weekly counts for two fictional accounts in the Mail view](images/workspace-mail-en.png)
 
-1. Sign in through classic Outlook on Windows. Open **Mail** (电子邮件) and allow **Manual access to classic Outlook** (手动访问经典版 Outlook). The default is off. Loading or refreshing the dashboard reads local counts.
-2. Select **Add account** (添加账号). The menu lists Outlook names and existing aliases. Assign one alias to each store. Be mindful of account names during screen sharing.
-3. Select 7, 14, 28 or 90 days. Choose **Sync all** (同步全部) or **Sync** (同步) for one row. Filter by alias to compare daily counts and four six-hour periods. The chart uses local calendar days including today. The CLI uses rolling windows, so the first day can differ. Changing filters does not retrieve missing days.
+1. Sign in through classic Outlook on Windows. Open **Mail** and allow **Manual access to classic Outlook**. The default is off. Loading or refreshing the dashboard reads local counts.
+2. Select **Add account**. The menu lists Outlook names and existing aliases. Assign one alias to each store. Be mindful of account names during screen sharing.
+3. Select 7, 14, 28 or 90 days. Choose **Sync all** or **Sync** for one row. Filter by alias to compare daily counts and four six-hour periods. The chart uses local calendar days including today. The CLI uses rolling windows, so the first day can differ. Changing filters does not retrieve missing days.
 4. If an IMAP account is missing, check that Outlook mounted it as a distinct store and downloaded its messages. An eligible mounted non-Exchange store needs an email label and no local data-file path. Save your work before reopening Outlook if necessary.
 5. In Permissions, disabling local mail history also blocks dashboard access to Outlook and account removal. To keep local counts, revoke only manual access. Removing an account requires its alias and deletes local records. CLI access is managed separately.
 
@@ -64,7 +64,7 @@ python -m focusledger mail brief school --days 7
 ## Ask about mail
 
 1. With classic Outlook signed in, open **Permissions → Mail**. Enable local mail history, manual Outlook access and read-only AI mail access. The last two default to off. Syncing counts alone does not grant message access.
-2. Ask “What emails did I get yesterday?” in **AI Analysis**, or specify an alias such as `gmail2`. Lists show sender, subject and time. **Read this message** (读这封) retrieves a plain-text excerpt of up to 6,500 characters. Filtering common quotes, links and addresses can leave personal details behind.
+2. Ask “What emails did I get yesterday?” in **AI Analysis**, or specify an alias such as `gmail2`. Lists show sender, subject and time. **Read this message** retrieves a plain-text excerpt of up to 6,500 characters. Filtering common quotes, links and addresses can leave personal details behind.
 3. For a conversation, ask about correspondence with a contact in one alias, including older notices they mention. Check direction, date and source number in the original cards. Confirm decisions, bills and deadlines in the original messages.
 4. Authorized lists and excerpts work without a running model. Without permission or access to classic Outlook, only permitted local statistics are available. If an old tray process is running, start `python -m focusledger report` from another terminal to load new code.
 

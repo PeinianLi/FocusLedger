@@ -3,7 +3,7 @@
 </h1>
 
 <p align="center">
-  <strong>English</strong>　/　<a href="README_ZH.md">简体中文</a><br>
+  <strong>English</strong> / <a href="README_ZH.md">Simplified Chinese</a><br>
   <a href="#start-the-collector-and-open-the-dashboard">Quick start</a> ·
   <a href="#explore-a-day">Gallery</a> ·
   <a href="#how-it-works">Architecture</a> ·
@@ -28,9 +28,9 @@ The first command starts the background collector. The second opens today’s da
 Press `Ctrl+C` in the dashboard terminal to stop the web server. The collector keeps running. Check it with `python -m focusledger status` and stop it with `python -m focusledger stop`.
 
 <details>
-<summary>按章节切换到中文版 · Read a section in Chinese</summary>
+<summary>Open a section in the Chinese edition</summary>
 
-[启动采集和打开看板](README_ZH.md#启动采集和打开看板) · [首次安装](README_ZH.md#首次安装) · [从看板读懂一天](README_ZH.md#从看板读懂一天) · [工作原理](README_ZH.md#工作原理) · [让本地模型解释数据](README_ZH.md#让本地模型解释数据) · [评测集](README_ZH.md#评测集) · [FocusLedger 与 Fole](README_ZH.md#focusledger-与-fole) · [文档](README_ZH.md#文档) · [开发与测试](README_ZH.md#开发与测试)
+[Start the collector and open the dashboard](README_ZH.md#%E5%90%AF%E5%8A%A8%E9%87%87%E9%9B%86%E5%92%8C%E6%89%93%E5%BC%80%E7%9C%8B%E6%9D%BF) · [First installation](README_ZH.md#%E9%A6%96%E6%AC%A1%E5%AE%89%E8%A3%85) · [Explore a day](README_ZH.md#%E4%BB%8E%E7%9C%8B%E6%9D%BF%E8%AF%BB%E6%87%82%E4%B8%80%E5%A4%A9) · [How it works](README_ZH.md#%E5%B7%A5%E4%BD%9C%E5%8E%9F%E7%90%86) · [Ask the analyst](README_ZH.md#%E8%AE%A9%E6%9C%AC%E5%9C%B0%E6%A8%A1%E5%9E%8B%E8%A7%A3%E9%87%8A%E6%95%B0%E6%8D%AE) · [Benchmark](README_ZH.md#%E8%AF%84%E6%B5%8B%E9%9B%86) · [FocusLedger and Fole](README_ZH.md#focusledger-%E4%B8%8E-fole) · [Documentation](README_ZH.md#%E6%96%87%E6%A1%A3) · [Development](README_ZH.md#%E5%BC%80%E5%8F%91%E4%B8%8E%E6%B5%8B%E8%AF%95)
 
 </details>
 
@@ -62,12 +62,12 @@ To start the tray and collector now, run `python -m focusledger tray`. The tray 
 
 ## Explore a day
 
-Start on **Overview** to see when you were active. To check what happened between 3 and 4 pm, open **Desktop activity**, zoom into that hour and compare foreground apps with idle intervals. Select any screenshot to view it at full size. The screenshots show the current Chinese interface with synthetic data.
+Start on **Overview** to see when you were active. To check what happened between 3 and 4 pm, open **Desktop activity**, zoom into that hour and compare foreground apps with idle intervals. Select any screenshot to view it at full size. These examples use synthetic data and English labels prepared for this guide. The live dashboard currently uses Chinese.
 
 <table>
   <tr>
-    <td width="74%" align="center"><a href="docs/images/workspace-overview.png"><img src="docs/images/workspace-overview.png" width="100%" alt="Daily focus, activity and sensor status"></a></td>
-    <td width="26%" align="center"><a href="docs/images/workspace-overview-mobile.png"><img src="docs/images/workspace-overview-mobile.png" width="100%" alt="The dashboard in a narrow browser"></a></td>
+    <td width="74%" align="center"><a href="docs/images/workspace-overview-en.png"><img src="docs/images/workspace-overview-en.png" width="100%" alt="Daily focus, activity and sensor status"></a></td>
+    <td width="26%" align="center"><a href="docs/images/workspace-overview-mobile-en.png"><img src="docs/images/workspace-overview-mobile-en.png" width="100%" alt="The dashboard in a narrow browser"></a></td>
   </tr>
   <tr>
     <td align="center">Daily overview</td>
@@ -77,8 +77,8 @@ Start on **Overview** to see when you were active. To check what happened betwee
 
 <table>
   <tr>
-    <td width="50%" align="center"><a href="docs/images/workspace-mail.png"><img src="docs/images/workspace-mail.png" width="100%" alt="Two aliases with one week of mail counts"></a></td>
-    <td width="50%" align="center"><a href="docs/images/workspace-privacy.png"><img src="docs/images/workspace-privacy.png" width="100%" alt="Separate permission switches for each sensor"></a></td>
+    <td width="50%" align="center"><a href="docs/images/workspace-mail-en.png"><img src="docs/images/workspace-mail-en.png" width="100%" alt="Two aliases with one week of mail counts"></a></td>
+    <td width="50%" align="center"><a href="docs/images/workspace-privacy-en.png"><img src="docs/images/workspace-privacy-en.png" width="100%" alt="Separate permission switches for each sensor"></a></td>
   </tr>
   <tr>
     <td align="center">Mailbox activity by account</td>
@@ -87,17 +87,14 @@ Start on **Overview** to see when you were active. To check what happened betwee
 </table>
 
 <details>
-<summary>Match the English instructions to the dashboard buttons</summary>
+<summary>How to read the example dashboard</summary>
 
-| In this guide | On screen | In this guide | On screen |
-|---|---|---|---|
-| Overview | 今日概览 | Desktop activity | 桌面活动 |
-| AI Analysis | AI 分析 | Main conversation | 主对话 |
-| Sensors | 感知器管理 | Permissions | 权限管理 |
-| Mail | 电子邮件 | Screenshots | 屏幕截图 |
-| Add account | 添加账号 | Sync all | 同步全部 |
-| Read-only AI access | AI 只读查信 | Read this message | 读这封 |
-| Local mail history | 查看本地邮箱记录 | Manual access to classic Outlook | 手动访问经典版 Outlook |
+| Metric | What the example shows |
+|---|---|
+| Time tracked | The collector recorded 6 hours and 36 minutes of desktop activity. |
+| Focused time | Weighting that activity by idle time gives 5 hours and 22 minutes, or 81% of the tracked time. |
+| Activity by hour | Between 9 and 10 am, the dashboard estimates 53 minutes of focus. |
+| Mail activity | Two accounts received 58 messages and sent 12 over seven days. The overview shows today alone. |
 
 </details>
 
@@ -177,7 +174,7 @@ python -m focusledger analyst ask "Which app took the most time today?" --trace
 
 `--trace` shows [tool calls behind the answer](focusledger/services/analyst.py). For an app usage question, the model selects a query, Python totals the time and the analyst checks the answer for unsupported numbers. You can approve or decline a proposed absence or category change, then undo an approved edit. Raw samples stay intact.
 
-The diagram shows the general activity path. The dashboard can answer common [Chinese weekly questions](focusledger/services/weekly.py) directly, including follow-ups, and flags missing days. Without Ollama, try “上周我都干了些啥？” (What did I do last week?) and then “那具体玩了什么游戏？” (Which games did I play?).
+The diagram shows the general activity path. The dashboard can answer common [Chinese weekly questions](focusledger/services/weekly.py) directly, including follow-ups, and flags missing days. For example, you can ask in Chinese what you did last week and then which games you played, even without Ollama.
 
 ### Find a topic in past activity
 
@@ -186,7 +183,7 @@ The diagram shows the general activity path. The dashboard can answer common [Ch
   <img src="docs/images/guide/retrieval-en-light.svg" width="100%" alt="Local search combines keyword matches with optional vector similarity using reciprocal rank fusion.">
 </picture>
 
-Try searching for *thesis*. [Local search](focusledger/services/search.py) checks indexed window titles, saved conversations and Markdown memories. With optional multilingual embeddings it can also surface related Chinese titles such as “毕业论文”. The search service combines the two rankings and falls back to keyword search when vectors are unavailable. Semantic matches give an estimate of related time. Use activity summaries for daily totals. [Index settings and coverage](docs/CLI_USAGE.md#saved-conversations-memory-and-local-search)
+Try searching for *thesis*. [Local search](focusledger/services/search.py) checks indexed window titles, saved conversations and Markdown memories. With multilingual embeddings enabled, a search for an English term can also find a document with a related title in another language. The search service combines the two rankings and falls back to keyword search when vectors are unavailable. Semantic matches give an estimate of related time. Use activity summaries for daily totals. [Index settings and coverage](docs/CLI_USAGE.md#saved-conversations-memory-and-local-search)
 
 ### Data you control
 
@@ -229,7 +226,7 @@ FocusLedger runs on one computer. The narrow screenshot shows the web layout. **
 
 ## Documentation
 
-| Document | English | 中文 |
+| Document | English | Simplified Chinese |
 |---|---|---|
 | Command reference | [CLI_USAGE.md](docs/CLI_USAGE.md) | [CLI_USAGE_ZH.md](docs/CLI_USAGE_ZH.md) |
 | Architecture and source | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | [ARCHITECTURE_ZH.md](docs/ARCHITECTURE_ZH.md) |

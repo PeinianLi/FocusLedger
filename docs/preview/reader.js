@@ -53,6 +53,10 @@ function fill() {
   label($(".languages"), tr("文档语言", "Reading language"));
   label($("#viewer button"), tr("关闭大图", "Close image"));
   for (const btn of document.querySelectorAll("[data-lang]")) {
+    if (btn.dataset.lang === "zh") {
+      btn.textContent = tr("简体中文", "Chinese");
+      btn.lang = document.documentElement.lang;
+    }
     btn.setAttribute("aria-pressed", String(btn.dataset.lang === lang));
   }
   docs.replaceChildren(...Object.entries(pages[lang]).map(([key, p]) => new Option(p.label, key)));
