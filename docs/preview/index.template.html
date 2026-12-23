@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>FocusLedger</title>
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#152538;--dim:#455971;--line:#d4dfe8;--soft:#f3f6fa;--link:#0964be;--mark:#5be1bf;--focus:#087764;--badge:#e3f7f1;--accent:#095745}
+:root.dark{color-scheme:dark;--bg:#0d131d;--ink:#e1ebf9;--dim:#acbdd4;--line:#2d3b4f;--soft:#172130;--link:#85baff;--focus:#69e9c6;--badge:#1b403c;--accent:#7be6c9}
+*{box-sizing:border-box}
+body{overflow-anchor:none;margin:0;background:var(--bg);color:var(--ink);font:16px/1.66 "Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;overflow-wrap:anywhere}
+:lang(zh-CN) body{line-height:1.78}
+header{position:sticky;top:0;z-index:1;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar,main{max-width:1030px;margin:auto;padding:0 30px}
+.bar{display:flex;align-items:center;gap:16px;min-height:66px}
+button,select{font:inherit;font-size:14px;color:var(--dim);background:transparent;border:0;cursor:pointer;border-radius:8px;min-height:36px}
+button{padding:5px 10px}
+button:hover,select:hover{color:var(--focus);background:var(--soft)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+select{padding:0 7px;min-width:0;max-width:225px;text-overflow:ellipsis}
+option{background:var(--bg);color:var(--ink)}
+#home{display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:700;padding:0;font-size:17px;letter-spacing:-.3px}
+#home svg{width:28px;height:28px}
+#sections{flex:1;max-width:320px}
+#docs{border:1px solid var(--line);background:var(--soft)}
+.languages{margin-left:auto;display:flex;gap:3px;border:1px solid var(--line);border-radius:12px;padding:3px}
+.languages button{min-height:32px;padding:3px 12px;font-weight:500;white-space:nowrap}
+.languages [aria-pressed=true]{background:var(--badge);color:var(--accent);font-weight:650}
+#theme{padding:7px;line-height:1}
+#theme svg{display:block;width:21px;height:21px}
+.dark #theme .moon,html:not(.dark) #theme .sun{display:none}
+main{padding-top:24px;padding-bottom:100px}
+h1,h2,h3,h4{margin:28px 0 14px;line-height:1.35}
+h1{margin-top:0;font-size:2em}
+h2{font-size:1.5em;border-bottom:1px solid var(--line);padding-bottom:9px}
+h3{font-size:1.23em}
+p,ol,ul,pre,table,details{margin:0 0 16px}
+a{color:var(--link);text-decoration:none}
+a:hover{text-decoration:underline}
+p[align] a{white-space:nowrap}
+h1+p[align]{font-size:15px;margin:15px 0 20px}
+img{display:block;height:auto;width:100%;max-width:100%;cursor:zoom-in}
+picture{display:block;margin:16px 0 20px}
+pre,code{background:var(--soft);border-radius:6px;font:14px/1.62 Consolas,monospace}
+pre{overflow:auto;padding:14px 16px}
+code{padding:2px 5px}
+pre code{padding:0}
+li{margin:6px 0}
+ul,ol{padding-left:26px}
+summary{cursor:pointer;font-weight:600;color:var(--link)}
+details[open] summary{margin-bottom:14px}
+.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{border:1px solid var(--line);padding:8px 12px;vertical-align:middle}
+tr:nth-child(even),th{background:var(--soft)}
+table:has(img){table-layout:fixed}
+.scroll table{min-width:440px}
+blockquote{border-left:4px solid var(--line);margin:14px 0;padding-left:16px;color:var(--dim)}
+dialog{padding:0;max-width:98vw;max-height:96vh;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+dialog::backdrop{background:#050b13c9}
+dialog img{width:auto;min-width:min(96vw,1120px);max-width:none;cursor:zoom-out}
+dialog button{position:fixed;right:18px;top:18px;background:var(--bg);border:1px solid var(--line);font-size:20px}
+@media(max-width:830px){
+  .bar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.16fr) 34px;gap:6px 10px;padding:9px 18px}
+  .languages{grid-column:2;grid-row:1;justify-self:end}
+  #theme{grid-column:3;grid-row:1}
+  #docs{grid-column:1;grid-row:2}
+  #sections{grid-column:2/4;grid-row:2}
+  .bar select{width:100%;max-width:100%;font-size:13px}
+  #home{white-space:nowrap;justify-self:start}
+  #sections{max-width:100%}
+  main{padding:18px 18px 70px}
+  button{font-size:13px}.languages button{padding:4px 9px}
+}
+@media(max-width:520px){
+  body{font-size:15px}
+  .bar{padding:8px 12px;gap:6px}
+  main{padding:14px 14px 70px}
+  #home{font-size:15px;gap:5px}
+  #home svg{width:24px;height:24px}
+  .languages button{padding:3px 7px}
+  td,th{padding:5px}table{font-size:13px}pre{padding:11px}
+  pre,code{font-size:12px}h1{font-size:1.65em}h2{font-size:1.3em}
+  dialog img{min-width:0}
+}
+@media(max-width:365px){#home span{display:none}.bar{grid-template-columns:minmax(0,1fr) 156px 34px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <button id="home">
+      <svg viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="10" fill="#50d6b4"/><path d="M9 24V10h17l-3 4H13v10zM16 17h6l-3 4h-3z" fill="#0d2526"/></svg>
+      <span>FocusLedger</span>
+    </button>
+    <select id="docs"></select>
+    <select id="sections"></select>
+    <div class="languages" role="group">
+      <button lang="zh-CN" data-lang="zh">简体中文</button>
+      <button lang="en" data-lang="en">English</button>
+    </div>
+    <button id="theme">
+      <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 14A9.2 9.2 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z"/></svg>
+      <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></svg>
+    </button>
+  </div>
+</header>
+<main id="article"></main>
+<dialog id="viewer"><img alt=""><button>×</button></dialog>
+<script>
+const [pages, images] = /* DATA */;
+/* READER */
+</script>
+</body>
+</html>

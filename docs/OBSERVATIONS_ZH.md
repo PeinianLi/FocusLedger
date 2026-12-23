@@ -1,5 +1,7 @@
 # 把流水、邮件和双屏记录放到同一天
 
+[English](OBSERVATIONS.md) · [项目介绍](../README_ZH.md) · [CLI 手册](CLI_USAGE_ZH.md)
+
 在项目目录的 Windows PowerShell 里执行。先导入一份虚构的 CSV，检查输出后再决定是否使用自己的导出文件。
 
 ```powershell

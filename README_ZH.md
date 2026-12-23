@@ -3,7 +3,7 @@
 </h1>
 
 <p align="center">
-  <a href="README.md">English</a> ·
+  <a href="README.md">English</a>　/　<strong>简体中文</strong><br>
   <a href="#启动采集和打开看板">快速启动</a> ·
   <a href="#从看板读懂一天">看板预览</a> ·
   <a href="#工作原理">系统架构</a> ·
@@ -26,6 +26,13 @@ python -m focusledger report
 第一条让采集器在后台运行。第二条在浏览器中打开今天的看板，终端会显示 `http://127.0.0.1:端口/`。采集和看板都可以离线使用，无需安装 Ollama。
 
 在看板终端按 `Ctrl+C` 只会关闭看板服务。用 `python -m focusledger status` 查看采集状态，用 `python -m focusledger stop` 停止后台采集。
+
+<details>
+<summary>按章节切换到英文版 · Read this section in English</summary>
+
+[Start the collector and open the dashboard](README.md#start-the-collector-and-open-the-dashboard) · [First installation](README.md#first-installation) · [Explore a day](README.md#explore-a-day) · [How it works](README.md#how-it-works) · [Ask the analyst](README.md#ask-the-analyst) · [Benchmark](README.md#benchmark) · [FocusLedger and Fole](README.md#focusledger-and-fole) · [Documentation](README.md#documentation) · [Development](README.md#development)
+
+</details>
 
 ## 首次安装
 
@@ -78,6 +85,21 @@ python -m focusledger tray --shortcut
     <td align="center">按来源控制权限</td>
   </tr>
 </table>
+
+<details>
+<summary>中英文界面名称对照</summary>
+
+| 中文界面 | 英文指南 | 中文界面 | 英文指南 |
+|---|---|---|---|
+| 今日概览 | Overview | 桌面活动 | Desktop activity |
+| AI 分析 | AI Analysis | 主对话 | Main conversation |
+| 感知器管理 | Sensors | 权限管理 | Permissions |
+| 电子邮件 | Mail | 屏幕截图 | Screenshots |
+| 添加账号 | Add account | 同步全部 | Sync all |
+| AI 只读查信 | Read-only AI access | 读这封 | Read this message |
+| 查看本地邮箱记录 | Local mail history | 手动访问经典版 Outlook | Manual access to classic Outlook |
+
+</details>
 
 **主对话**会接着最近一次网页问答继续。向上翻可以查看历史。在「AI 分析」里按 `Enter` 发送，`Shift+Enter` 换行。安装[本机语音组件](docs/CLI_USAGE_ZH.md#在页面里问本地模型ask-the-analyst)后，可用麦克风中英听写。
 
@@ -211,9 +233,9 @@ FocusLedger 当前在单台电脑运行。窄屏截图展示的是网页布局�
 |---|---|---|
 | 命令说明 | [CLI_USAGE.md](docs/CLI_USAGE.md) | [CLI_USAGE_ZH.md](docs/CLI_USAGE_ZH.md) |
 | 架构图与源码 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | [ARCHITECTURE_ZH.md](docs/ARCHITECTURE_ZH.md) |
-| 截图、OCR 与归档 | | [SCREENSHOTS_ZH.md](docs/SCREENSHOTS_ZH.md) |
-| 邮箱与个人回测 | | [PERSONAL_BENCH_ZH.md](docs/PERSONAL_BENCH_ZH.md) |
-| 多源时间线命令 | | [OBSERVATIONS_ZH.md](docs/OBSERVATIONS_ZH.md) |
+| 截图、OCR 与归档 | [SCREENSHOTS.md](docs/SCREENSHOTS.md) | [SCREENSHOTS_ZH.md](docs/SCREENSHOTS_ZH.md) |
+| 邮箱与个人回测 | [PERSONAL_BENCH.md](docs/PERSONAL_BENCH.md) | [PERSONAL_BENCH_ZH.md](docs/PERSONAL_BENCH_ZH.md) |
+| 多源时间线命令 | [OBSERVATIONS.md](docs/OBSERVATIONS.md) | [OBSERVATIONS_ZH.md](docs/OBSERVATIONS_ZH.md) |
 | 项目提案（Fole） | [PROJECT_PROPOSAL.md](docs/PROJECT_PROPOSAL.md) | [PROJECT_PROPOSAL_ZH.md](docs/PROJECT_PROPOSAL_ZH.md) |
 | 开发阶段（Fole） | [DEVELOPMENT_PHASES.md](docs/DEVELOPMENT_PHASES.md) | [DEVELOPMENT_PHASES_ZH.md](docs/DEVELOPMENT_PHASES_ZH.md) |
 | 最初的生产力审计方案 | | [docs/legacy](docs/legacy/README.md) |
@@ -229,3 +251,5 @@ python -m compileall focusledger tests
 ```
 
 修改 [README 绘图脚本](docs/render_readme.py)后，运行 `python docs/render_readme.py` 即可重新生成中英文封面和深浅色架构图。脚本只依赖 Python 标准库，不读取个人账本。
+
+用 [预览生成器](docs/preview/README.md) 可以把中英文 README 和七份配套指南打包成一个离线网页。切换语言时会留在当前章节。

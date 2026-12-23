@@ -17,7 +17,7 @@ Press `Ctrl+C` in the dashboard terminal to stop the web server. The collector k
 
 ### Optional Windows screenshots
 
-Enable under **感知器管理 → 屏幕截图** after reviewing which displays to capture. Restart pre-upgrade tray and dashboard processes first. View the encrypted images using the tray or `python -m focusledger.services.screen_viewer`. The dashboard can stop capture and clear the local frame cache. Saved notes and external archive copies remain until separately removed. [Storage and privacy](SCREENSHOTS_ZH.md).
+Enable under **感知器管理 → 屏幕截图** after reviewing which displays to capture. Restart pre-upgrade tray and dashboard processes first. View the encrypted images using the tray or `python -m focusledger.services.screen_viewer`. The dashboard can stop capture and clear the local frame cache. Saved notes and external archive copies remain until separately removed. [Storage and privacy](SCREENSHOTS.md).
 
 ### First installation
 
@@ -671,7 +671,7 @@ The first run uses offline rules. The second needs an installed model on local O
 
 Open classic Outlook on Windows and sign in there. The list command prints account display names locally. Replace CODE1 with the matching store code. Repeat the link command with a new alias for each store. Run `mail sync` to scan all linked inboxes and sent folders on demand. Use `mail overview` for combined and per-account counts. Both commands default to 28 days. A successful scan only confirms access to Outlook’s local view. Check `partial` and `unavailable` accounts separately.
 
-For local exports use `python -m focusledger mail import archive "sent.mbox" --folder sent --preview`. Omit `--preview` to save the batch. EML files and directories of EML files also work. The local database stores pseudonymous keys, aliases, timestamps, folder and reply metadata. This is an application-level limit on a broader Outlook API. Treat the database as sensitive. `python -m focusledger mail forget school --yes` removes a local alias, its binding and events while leaving the original mailbox intact. [Detailed guide in Chinese](PERSONAL_BENCH_ZH.md).
+For local exports use `python -m focusledger mail import archive "sent.mbox" --folder sent --preview`. Omit `--preview` to save the batch. EML files and directories of EML files also work. The local database stores pseudonymous keys, aliases, timestamps, folder and reply metadata. This is an application-level limit on a broader Outlook API. Treat the database as sensitive. `python -m focusledger mail forget school --yes` removes a local alias, its binding and events while leaving the original mailbox intact. [Detailed mail and backtest guide](PERSONAL_BENCH.md).
 
 ## 14. Daily review and plan for tomorrow
 
@@ -959,4 +959,4 @@ python -m focusledger.services.mail_counts_mcp --data-dir "$env:LOCALAPPDATA\Foc
 
 ### Daily observations
 
-Run `python -m focusledger observations --help`. Bank CSV imports default to preview. On Windows add `--apply` to store protected records. Select individual sources for each date. Day-only transactions are listed separately from timed observations. See the [CSV format and deletion guide](OBSERVATIONS_ZH.md).
+Run `python -m focusledger observations --help`. Bank CSV imports default to preview. On Windows add `--apply` to store protected records. Select individual sources for each date. Day-only transactions are listed separately from timed observations. See the [CSV format and deletion guide](OBSERVATIONS.md).

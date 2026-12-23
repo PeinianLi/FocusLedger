@@ -3,7 +3,7 @@
 </h1>
 
 <p align="center">
-  <a href="README_ZH.md">简体中文</a> ·
+  <strong>English</strong>　/　<a href="README_ZH.md">简体中文</a><br>
   <a href="#start-the-collector-and-open-the-dashboard">Quick start</a> ·
   <a href="#explore-a-day">Gallery</a> ·
   <a href="#how-it-works">Architecture</a> ·
@@ -26,6 +26,13 @@ python -m focusledger report
 The first command starts the background collector. The second opens today’s dashboard in your browser and prints its `127.0.0.1` URL. Both work offline without Ollama.
 
 Press `Ctrl+C` in the dashboard terminal to stop the web server. The collector keeps running. Check it with `python -m focusledger status` and stop it with `python -m focusledger stop`.
+
+<details>
+<summary>按章节切换到中文版 · Read a section in Chinese</summary>
+
+[启动采集和打开看板](README_ZH.md#启动采集和打开看板) · [首次安装](README_ZH.md#首次安装) · [从看板读懂一天](README_ZH.md#从看板读懂一天) · [工作原理](README_ZH.md#工作原理) · [让本地模型解释数据](README_ZH.md#让本地模型解释数据) · [评测集](README_ZH.md#评测集) · [FocusLedger 与 Fole](README_ZH.md#focusledger-与-fole) · [文档](README_ZH.md#文档) · [开发与测试](README_ZH.md#开发与测试)
+
+</details>
 
 ## First installation
 
@@ -55,7 +62,7 @@ To start the tray and collector now, run `python -m focusledger tray`. The tray 
 
 ## Explore a day
 
-Start on **今日概览** (Overview) to see when you were active. To check what happened between 3 and 4 pm, open **桌面活动** (Desktop activity), zoom into that hour and compare foreground apps with idle intervals. Select any screenshot to view it at full size. All examples use synthetic data.
+Start on **Overview** to see when you were active. To check what happened between 3 and 4 pm, open **Desktop activity**, zoom into that hour and compare foreground apps with idle intervals. Select any screenshot to view it at full size. The screenshots show the current Chinese interface with synthetic data.
 
 <table>
   <tr>
@@ -79,9 +86,24 @@ Start on **今日概览** (Overview) to see when you were active. To check what 
   </tr>
 </table>
 
-**主对话** resumes your latest answered dashboard conversation. Scroll up for earlier turns. In **AI 分析** (AI Analysis), press `Enter` to send or `Shift+Enter` for a new line. The microphone supports [optional local dictation](docs/CLI_USAGE.md#ask-the-local-model-from-the-page-ask-the-analyst) in Mandarin and English.
+<details>
+<summary>Match the English instructions to the dashboard buttons</summary>
 
-**Reminders** appear under the bell on Overview and AI Analysis. They use permitted local summaries to flag gaps, long focus sessions, new mail or stale syncs. Selecting one opens a page or fills an unsent draft. Dismiss suggestions for today or turn them off per sensor under **权限管理** (Permissions). The Windows tray menu also offers opt-in desktop reminders and a test notification.
+| In this guide | On screen | In this guide | On screen |
+|---|---|---|---|
+| Overview | 今日概览 | Desktop activity | 桌面活动 |
+| AI Analysis | AI 分析 | Main conversation | 主对话 |
+| Sensors | 感知器管理 | Permissions | 权限管理 |
+| Mail | 电子邮件 | Screenshots | 屏幕截图 |
+| Add account | 添加账号 | Sync all | 同步全部 |
+| Read-only AI access | AI 只读查信 | Read this message | 读这封 |
+| Local mail history | 查看本地邮箱记录 | Manual access to classic Outlook | 手动访问经典版 Outlook |
+
+</details>
+
+**Main conversation** resumes your latest answered dashboard conversation. Scroll up for earlier turns. In **AI Analysis**, press `Enter` to send or `Shift+Enter` for a new line. The microphone supports [optional local dictation](docs/CLI_USAGE.md#ask-the-local-model-from-the-page-ask-the-analyst) in Mandarin and English.
+
+**Reminders** appear under the bell on Overview and AI Analysis. They use permitted local summaries to flag gaps, long focus sessions, new mail or stale syncs. Selecting one opens a page or fills an unsent draft. Dismiss suggestions for today or turn them off per sensor under **Permissions**. The Windows tray menu also offers opt-in desktop reminders and a test notification.
 
 <details>
 <summary>Open the desktop timeline and try five ways to check your day</summary>
@@ -120,11 +142,11 @@ The [collector](focusledger/agent/runner.py) samples once per second by default.
   <img src="docs/images/guide/sources-en-light.svg" width="100%" alt="Desktop activity goes to the ledger, mail statistics use per-account metadata, screenshots stay in the local viewer and bank CSV data is CLI-only.">
 </picture>
 
-**Mail counts and message access have separate permissions.** Opening the dashboard does not sync mail. In **电子邮件** (Mail), allow manual access to classic Outlook for Windows, select **添加账号** to give each signed-in store a local alias, choose a date range and select **同步全部**. You can also [import local mail exports](docs/CLI_USAGE.md#personal-backtest-and-mailbox-activity). The overview reports partial coverage and shows a dash when it cannot confirm a zero count.
+**Mail counts and message access have separate permissions.** Opening the dashboard does not sync mail. In **Mail**, allow manual access to classic Outlook for Windows, select **Add account** to give each signed-in store a local alias, choose a date range and select **Sync all**. You can also [import local mail exports](docs/PERSONAL_BENCH.md#import-without-classic-outlook). The overview reports partial coverage and shows a dash when it cannot confirm a zero count.
 
-For “What emails did I receive yesterday?”, enable local mail history, manual Outlook access and **AI 只读查信** under **权限管理 → 电子邮件**. The [mail reader](focusledger/services/mail_reader.py) retrieves subjects or excerpts from Outlook on demand. Select **读这封** to inspect a specific message. A local model can summarize the results. The dashboard keeps mail questions and answers out of saved chat history. The [separate mail MCP server](docs/CLI_USAGE.md#separate-mail-mcp-server) has its own access settings.
+For “What emails did I receive yesterday?”, enable local mail history, manual Outlook access and **Read-only AI access** under **Permissions → Mail**. The [mail reader](focusledger/services/mail_reader.py) retrieves subjects or excerpts from Outlook on demand. Select **Read this message** to inspect a specific message. A local model can summarize the results. The dashboard keeps mail questions and answers out of saved chat history. The [separate mail MCP server](docs/CLI_USAGE.md#separate-mail-mcp-server) has its own access settings.
 
-**Compare sources by date.** The Windows [`observations` CLI](docs/OBSERVATIONS_ZH.md) combines selected mail timestamps, screen change times and bank CSV imports. Preview an import before writing it with `--apply`. Transactions with only a date stay in a separate list. The tool does not infer an exact time or a reason for the payment. Bank records remain CLI-only.
+**Compare sources by date.** The Windows [`observations` CLI](docs/OBSERVATIONS.md) combines selected mail timestamps, screen change times and bank CSV imports. Preview an import before writing it with `--apply`. Transactions with only a date stay in a separate list. The tool does not infer an exact time or a reason for the payment. Bank records remain CLI-only.
 
 ### How two monitors share a storage budget
 
@@ -135,9 +157,9 @@ For “What emails did I receive yesterday?”, enable local mail history, manua
 
 At 09:00:30, only display A switches from code to a chart. Display B still shows the same document. At 09:01, only B changes. That produces four saved images across three checks. Locking the computer skips both displays.
 
-- **Enable and review.** On Windows, open **感知器管理 → 屏幕截图**, select all displays or the primary one and confirm. Use the tray viewer to inspect frames, run Windows OCR on one image or save a note. Restart older collector processes after upgrading.
+- **Enable and review.** On Windows, open **Sensors → Screenshots**, select all displays or the primary one and confirm. Use the tray viewer to inspect frames, run Windows OCR on one image or save a note. Restart older collector processes after upgrading.
 - **Defaults.** Check every 30 seconds, adjustable down to one second. Compare frames per display, scale the longest side to at most 1,600 pixels and prefer WebP. Local retention defaults to seven days or 2 GiB, whichever comes first. External archiving requires separate setup and scheduling.
-- **Privacy.** Windows DPAPI protects image content for the current user. Time and monitor metadata remain visible. Images stay out of model prompts, MCP and search. Other displays and notifications can contain sensitive text. Pause capture before handling private material. [Storage and deletion guide in Chinese](docs/SCREENSHOTS_ZH.md) · [Capture code](focusledger/services/screenshots.py)
+- **Privacy.** Windows DPAPI protects image content for the current user. Time and monitor metadata remain visible. Images stay out of model prompts, MCP and search. Other displays and notifications can contain sensitive text. Pause capture before handling private material. [Storage and deletion guide](docs/SCREENSHOTS.md) · [Capture code](focusledger/services/screenshots.py)
 
 ## Ask the analyst
 
@@ -155,7 +177,7 @@ python -m focusledger analyst ask "Which app took the most time today?" --trace
 
 `--trace` shows [tool calls behind the answer](focusledger/services/analyst.py). For an app usage question, the model selects a query, Python totals the time and the analyst checks the answer for unsupported numbers. You can approve or decline a proposed absence or category change, then undo an approved edit. Raw samples stay intact.
 
-The diagram shows the general activity path. The dashboard can answer common [Chinese weekly questions](focusledger/services/weekly.py) directly, including follow-ups, and flags missing days. Try “上周我都干了些啥？” followed by “那具体玩了什么游戏？” even without Ollama.
+The diagram shows the general activity path. The dashboard can answer common [Chinese weekly questions](focusledger/services/weekly.py) directly, including follow-ups, and flags missing days. Without Ollama, try “上周我都干了些啥？” (What did I do last week?) and then “那具体玩了什么游戏？” (Which games did I play?).
 
 ### Find a topic in past activity
 
@@ -199,7 +221,7 @@ One test caught a failed tool call being cached. Another exposed an ambiguous to
 
 ### Personal backtest
 
-`python -m focusledger profile-bench` tests four predictions against past desktop records. It runs offline rules by default. Optional comparisons measure how a local model uses daily labels or a statistical profile. Results stay in your data directory. [Backtest instructions](docs/CLI_USAGE.md#personal-backtest-and-mailbox-activity)
+`python -m focusledger profile-bench` tests four predictions against past desktop records. It runs offline rules by default. Optional comparisons measure how a local model uses daily labels or a statistical profile. Results stay in your data directory. [Backtest instructions](docs/PERSONAL_BENCH.md#backtest-desktop-history)
 
 ## FocusLedger and Fole
 
@@ -211,9 +233,9 @@ FocusLedger runs on one computer. The narrow screenshot shows the web layout. **
 |---|---|---|
 | Command reference | [CLI_USAGE.md](docs/CLI_USAGE.md) | [CLI_USAGE_ZH.md](docs/CLI_USAGE_ZH.md) |
 | Architecture and source | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | [ARCHITECTURE_ZH.md](docs/ARCHITECTURE_ZH.md) |
-| Screenshots, OCR and archives | | [SCREENSHOTS_ZH.md](docs/SCREENSHOTS_ZH.md) |
-| Mail and personal backtesting | | [PERSONAL_BENCH_ZH.md](docs/PERSONAL_BENCH_ZH.md) |
-| Cross-source CLI | | [OBSERVATIONS_ZH.md](docs/OBSERVATIONS_ZH.md) |
+| Screenshots, OCR and archives | [SCREENSHOTS.md](docs/SCREENSHOTS.md) | [SCREENSHOTS_ZH.md](docs/SCREENSHOTS_ZH.md) |
+| Mail and personal backtesting | [PERSONAL_BENCH.md](docs/PERSONAL_BENCH.md) | [PERSONAL_BENCH_ZH.md](docs/PERSONAL_BENCH_ZH.md) |
+| Cross-source CLI | [OBSERVATIONS.md](docs/OBSERVATIONS.md) | [OBSERVATIONS_ZH.md](docs/OBSERVATIONS_ZH.md) |
 | Project proposal (Fole) | [PROJECT_PROPOSAL.md](docs/PROJECT_PROPOSAL.md) | [PROJECT_PROPOSAL_ZH.md](docs/PROJECT_PROPOSAL_ZH.md) |
 | Development phases (Fole) | [DEVELOPMENT_PHASES.md](docs/DEVELOPMENT_PHASES.md) | [DEVELOPMENT_PHASES_ZH.md](docs/DEVELOPMENT_PHASES_ZH.md) |
 | Original productivity-audit plan | | [docs/legacy](docs/legacy/README.md) |
@@ -229,3 +251,5 @@ python -m compileall focusledger tests
 ```
 
 After editing the [diagram source](docs/render_readme.py), run `python docs/render_readme.py` to regenerate both covers and all diagram variants. It uses only the Python standard library and never reads a personal ledger.
+
+The [preview builder](docs/preview/README.md) bundles both READMEs and seven guide pairs into one offline page. Changing languages keeps your place in the current section.

@@ -215,7 +215,7 @@ Memory, conversations, content search and writes remain private to FocusLedger. 
 
 ## Privacy and security
 
-- The collector samples window metadata and idle seconds. It records neither individual keys nor pointer coordinates. [Windows screen capture](SCREENSHOTS_ZH.md) requires separate opt-in and can include sensitive text. Window titles may still reveal document names or queries.
+- The collector samples window metadata and idle seconds. It records neither individual keys nor pointer coordinates. [Windows screen capture](SCREENSHOTS.md) requires separate opt-in and can include sensitive text. Window titles may still reveal document names or queries.
 - Recognized private browser titles become `[private browsing]`. On Windows and on macOS with PyObjC, the same window can stay masked across title changes. Detection is best effort.
 - The report uses loopback, validates the `Host` header and requires JSON for analyst questions and approvals. The UI renders model answers as text.
 - Review HTML exports, clipboard briefs and MCP permissions before sharing. A client can send disclosed data to another service.

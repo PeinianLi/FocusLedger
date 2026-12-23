@@ -1,6 +1,6 @@
 # 个人行为回测与多邮箱感知
 
-[回到中文命令手册](CLI_USAGE_ZH.md) · [English CLI](CLI_USAGE.md)
+[English](PERSONAL_BENCH.md) · [项目介绍](../README_ZH.md) · [CLI 手册](CLI_USAGE_ZH.md)
 
 这两个实验默认分开运行。桌面回测回答“以前的行为能不能预测另一天”。邮箱目前能告诉你多个账号各自的收发节奏。桌面采集、自启任务、看板和模型都不会因为新增命令而自动读取邮件。
 
