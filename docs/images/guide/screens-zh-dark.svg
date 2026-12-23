@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="438" viewBox="0 0 1120 438" role="img">
+<title>两块屏幕的四次采样示例</title>
+<style>text{font-family:"Segoe UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif} .mono{font-family:Consolas,monospace}</style>
+<rect x="0" y="0" width="1120" height="438" rx="24" fill="#0e1622" stroke="none" opacity="1"/>
+<path d="M204 83H1058" stroke="#314156" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1058 83h10" stroke="#b1c2d7" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1068 83m-7-6 7 6-7 6" stroke="#b1c2d7" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="37" y="55" font-size="20" fill="#b1c2d7" font-weight="600" text-anchor="start">采样时刻</text>
+<text x="37" y="159" font-size="22" fill="#f2f7ff" font-weight="600" text-anchor="start">屏幕 A</text>
+<text x="37" y="330" font-size="22" fill="#f2f7ff" font-weight="600" text-anchor="start">屏幕 B</text>
+<text x="278" y="56" font-size="21" fill="#f2f7ff" font-weight="500" text-anchor="middle" class="mono">09:00:00</text>
+<rect x="273" y="78" width="10" height="10" rx="5" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="196" y="108" width="164" height="88" rx="9" fill="#172331" stroke="#57dfbe" opacity="1"/>
+<rect x="206" y="118" width="144" height="12" rx="4" fill="#314156" stroke="none" opacity="1"/>
+<rect x="212" y="122" width="4" height="4" rx="2" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="220" y="122" width="4" height="4" rx="2" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="228" y="122" width="4" height="4" rx="2" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="208" y="137" width="29" height="48" rx="4" fill="#314156" stroke="none" opacity="1"/>
+<rect x="247" y="140" width="53" height="6" rx="3" fill="#c6a1ff" stroke="none" opacity="1"/>
+<rect x="257" y="152" width="83" height="6" rx="3" fill="#8bacff" stroke="none" opacity="1"/>
+<rect x="257" y="164" width="67" height="6" rx="3" fill="#57dfbe" stroke="none" opacity="1"/>
+<rect x="247" y="176" width="29" height="6" rx="3" fill="#c6a1ff" stroke="none" opacity="1"/>
+<text x="278" y="229" font-size="19" fill="#57dfbe" font-weight="600" text-anchor="middle">存一帧</text>
+<rect x="196" y="279" width="164" height="88" rx="9" fill="#172331" stroke="#57dfbe" opacity="1"/>
+<rect x="206" y="289" width="144" height="12" rx="4" fill="#314156" stroke="none" opacity="1"/>
+<rect x="212" y="293" width="4" height="4" rx="2" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="220" y="293" width="4" height="4" rx="2" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="228" y="293" width="4" height="4" rx="2" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="213" y="310" width="43" height="43" rx="6" fill="#c6a1ff" stroke="none" opacity="0.5"/>
+<rect x="267" y="311" width="77" height="6" rx="3" fill="#b1c2d7" stroke="none" opacity="0.75"/>
+<rect x="267" y="323" width="64" height="6" rx="3" fill="#b1c2d7" stroke="none" opacity="0.75"/>
+<rect x="267" y="335" width="71" height="6" rx="3" fill="#b1c2d7" stroke="none" opacity="0.75"/>
+<rect x="267" y="347" width="42" height="6" rx="3" fill="#b1c2d7" stroke="none" opacity="0.75"/>
+<text x="278" y="400" font-size="19" fill="#57dfbe" font-weight="600" text-anchor="middle">存一帧</text>
+<text x="510" y="56" font-size="21" fill="#f2f7ff" font-weight="500" text-anchor="middle" class="mono">09:00:30</text>
+<rect x="505" y="78" width="10" height="10" rx="5" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="428" y="108" width="164" height="88" rx="9" fill="#172331" stroke="#57dfbe" opacity="1"/>
+<rect x="438" y="118" width="144" height="12" rx="4" fill="#314156" stroke="none" opacity="1"/>
+<rect x="444" y="122" width="4" height="4" rx="2" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="452" y="122" width="4" height="4" rx="2" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="460" y="122" width="4" height="4" rx="2" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="446" y="171" width="11" height="12" rx="3" fill="#57dfbe" stroke="none" opacity="1"/>
+<rect x="462" y="158" width="11" height="25" rx="3" fill="#8bacff" stroke="none" opacity="1"/>
+<rect x="478" y="162" width="11" height="21" rx="3" fill="#8bacff" stroke="none" opacity="1"/>
+<rect x="494" y="145" width="11" height="38" rx="3" fill="#57dfbe" stroke="none" opacity="1"/>
+<rect x="510" y="153" width="11" height="30" rx="3" fill="#8bacff" stroke="none" opacity="1"/>
+<rect x="526" y="138" width="11" height="45" rx="3" fill="#8bacff" stroke="none" opacity="1"/>
+<rect x="542" y="146" width="11" height="37" rx="3" fill="#57dfbe" stroke="none" opacity="1"/>
+<rect x="558" y="161" width="11" height="22" rx="3" fill="#8bacff" stroke="none" opacity="1"/>
+<text x="510" y="229" font-size="19" fill="#57dfbe" font-weight="600" text-anchor="middle">存一帧</text>
+<rect x="428" y="279" width="164" height="88" rx="9" fill="#172331" stroke="#314156" opacity="1"/>
+<rect x="438" y="289" width="144" height="12" rx="4" fill="#314156" stroke="none" opacity="1"/>
+<rect x="444" y="293" width="4" height="4" rx="2" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="452" y="293" width="4" height="4" rx="2" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="460" y="293" width="4" height="4" rx="2" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="445" y="310" width="43" height="43" rx="6" fill="#c6a1ff" stroke="none" opacity="0.5"/>
+<rect x="499" y="311" width="77" height="6" rx="3" fill="#b1c2d7" stroke="none" opacity="0.75"/>
+<rect x="499" y="323" width="64" height="6" rx="3" fill="#b1c2d7" stroke="none" opacity="0.75"/>
+<rect x="499" y="335" width="71" height="6" rx="3" fill="#b1c2d7" stroke="none" opacity="0.75"/>
+<rect x="499" y="347" width="42" height="6" rx="3" fill="#b1c2d7" stroke="none" opacity="0.75"/>
+<text x="510" y="400" font-size="19" fill="#b1c2d7" font-weight="600" text-anchor="middle">无变化，不再存</text>
+<text x="742" y="56" font-size="21" fill="#f2f7ff" font-weight="500" text-anchor="middle" class="mono">09:01:00</text>
+<rect x="737" y="78" width="10" height="10" rx="5" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="660" y="108" width="164" height="88" rx="9" fill="#172331" stroke="#314156" opacity="1"/>
+<rect x="670" y="118" width="144" height="12" rx="4" fill="#314156" stroke="none" opacity="1"/>
+<rect x="676" y="122" width="4" height="4" rx="2" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="684" y="122" width="4" height="4" rx="2" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="692" y="122" width="4" height="4" rx="2" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="678" y="171" width="11" height="12" rx="3" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="694" y="158" width="11" height="25" rx="3" fill="#8bacff" stroke="none" opacity="1"/>
+<rect x="710" y="162" width="11" height="21" rx="3" fill="#8bacff" stroke="none" opacity="1"/>
+<rect x="726" y="145" width="11" height="38" rx="3" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="742" y="153" width="11" height="30" rx="3" fill="#8bacff" stroke="none" opacity="1"/>
+<rect x="758" y="138" width="11" height="45" rx="3" fill="#8bacff" stroke="none" opacity="1"/>
+<rect x="774" y="146" width="11" height="37" rx="3" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="790" y="161" width="11" height="22" rx="3" fill="#8bacff" stroke="none" opacity="1"/>
+<text x="742" y="229" font-size="19" fill="#b1c2d7" font-weight="600" text-anchor="middle">无变化，不再存</text>
+<rect x="660" y="279" width="164" height="88" rx="9" fill="#172331" stroke="#57dfbe" opacity="1"/>
+<rect x="670" y="289" width="144" height="12" rx="4" fill="#314156" stroke="none" opacity="1"/>
+<rect x="676" y="293" width="4" height="4" rx="2" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="684" y="293" width="4" height="4" rx="2" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="692" y="293" width="4" height="4" rx="2" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="672" y="308" width="29" height="48" rx="4" fill="#314156" stroke="none" opacity="1"/>
+<rect x="711" y="311" width="53" height="6" rx="3" fill="#c6a1ff" stroke="none" opacity="1"/>
+<rect x="721" y="323" width="83" height="6" rx="3" fill="#8bacff" stroke="none" opacity="1"/>
+<rect x="721" y="335" width="67" height="6" rx="3" fill="#57dfbe" stroke="none" opacity="1"/>
+<rect x="711" y="347" width="29" height="6" rx="3" fill="#c6a1ff" stroke="none" opacity="1"/>
+<text x="742" y="400" font-size="19" fill="#57dfbe" font-weight="600" text-anchor="middle">存一帧</text>
+<text x="974" y="56" font-size="21" fill="#f2f7ff" font-weight="500" text-anchor="middle" class="mono">09:01:30</text>
+<rect x="969" y="78" width="10" height="10" rx="5" fill="#b1c2d7" stroke="none" opacity="1"/>
+<rect x="892" y="108" width="164" height="88" rx="9" fill="#172331" stroke="#314156" opacity="1"/>
+<path d="M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3" stroke="#b1c2d7" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(962 140)"/>
+<text x="974" y="229" font-size="19" fill="#b1c2d7" font-weight="600" text-anchor="middle">锁屏，跳过</text>
+<rect x="892" y="279" width="164" height="88" rx="9" fill="#172331" stroke="#314156" opacity="1"/>
+<path d="M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3" stroke="#b1c2d7" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(962 311)"/>
+<text x="974" y="400" font-size="19" fill="#b1c2d7" font-weight="600" text-anchor="middle">锁屏，跳过</text>
+<path d="M35 254H1085" stroke="#314156" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

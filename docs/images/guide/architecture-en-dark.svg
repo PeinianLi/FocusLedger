@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="486" viewBox="0 0 1120 486" role="img">
+<title>Desktop activity on one device</title>
+<style>text{font-family:"Segoe UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif} .mono{font-family:Consolas,monospace}</style>
+<rect x="0" y="0" width="1120" height="486" rx="24" fill="#0e1622" stroke="none" opacity="1"/>
+<rect x="23" y="22" width="1074" height="149" rx="17" fill="#172331" stroke="#314156" opacity="1"/>
+<text x="51" y="68" font-size="25" fill="#f2f7ff" font-weight="600" text-anchor="start">Operating system</text>
+<text x="51" y="104" font-size="19" fill="#b1c2d7" font-weight="400" text-anchor="start">Foreground app, title, idle time</text>
+<text x="51" y="140" font-size="18" fill="#57dfbe" font-weight="500" text-anchor="start" class="mono">platform/</text>
+<text x="402" y="68" font-size="25" fill="#f2f7ff" font-weight="600" text-anchor="start">Collector</text>
+<text x="402" y="104" font-size="19" fill="#b1c2d7" font-weight="400" text-anchor="start">One writer per ledger</text>
+<text x="402" y="140" font-size="18" fill="#57dfbe" font-weight="500" text-anchor="start" class="mono">agent/runner.py</text>
+<text x="753" y="68" font-size="25" fill="#f2f7ff" font-weight="600" text-anchor="start">SQLite ledger</text>
+<text x="753" y="104" font-size="19" fill="#b1c2d7" font-weight="400" text-anchor="start">Samples + archived segments</text>
+<text x="753" y="140" font-size="18" fill="#57dfbe" font-weight="500" text-anchor="start" class="mono">db/</text>
+<path d="M329 90h46" stroke="#57dfbe" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M375 90m-7-6 7 6-7 6" stroke="#57dfbe" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M680 90h46" stroke="#57dfbe" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M726 90m-7-6 7 6-7 6" stroke="#57dfbe" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M914 172v36" stroke="#57dfbe" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M914 208m-6-7 6 7 6-7" stroke="#57dfbe" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="23" y="218" width="1074" height="77" rx="15" fill="#57dfbe" stroke="none" opacity="0.12"/>
+<path d="M7 6l-5 6 5 6 M17 6l5 6-5 6 M14 3l-4 18" stroke="#57dfbe" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(45 244)"/>
+<text x="90" y="265" font-size="24" fill="#57dfbe" font-weight="600" text-anchor="start">Python services</text>
+<text x="323" y="264" font-size="21" fill="#f2f7ff" font-weight="400" text-anchor="start">Calculate durations, estimate attention and match goals</text>
+<path d="M195 296v34" stroke="#57dfbe" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M195 330m-6-7 6 7 6-7" stroke="#57dfbe" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="23" y="340" width="344" height="123" rx="15" fill="#172331" stroke="#314156" opacity="1"/>
+<text x="47" y="379" font-size="22" fill="#f2f7ff" font-weight="600" text-anchor="start">Dashboard &amp; CLI</text>
+<text x="47" y="411" font-size="19" fill="#b1c2d7" font-weight="400" text-anchor="start">Local charts and summaries</text>
+<text x="47" y="441" font-size="18" fill="#57dfbe" font-weight="500" text-anchor="start" class="mono">server/ · commands/</text>
+<path d="M560 296v34" stroke="#8bacff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M560 330m-6-7 6 7 6-7" stroke="#8bacff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="388" y="340" width="344" height="123" rx="15" fill="#172331" stroke="#314156" opacity="1"/>
+<text x="412" y="379" font-size="22" fill="#f2f7ff" font-weight="600" text-anchor="start">Optional local AI</text>
+<text x="412" y="411" font-size="19" fill="#b1c2d7" font-weight="400" text-anchor="start">Ollama + ledger tools</text>
+<text x="412" y="441" font-size="18" fill="#8bacff" font-weight="500" text-anchor="start" class="mono">services/analyst.py</text>
+<path d="M925 296v34" stroke="#c6a1ff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M925 330m-6-7 6 7 6-7" stroke="#c6a1ff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="753" y="340" width="344" height="123" rx="15" fill="#172331" stroke="#314156" opacity="1"/>
+<text x="777" y="379" font-size="22" fill="#f2f7ff" font-weight="600" text-anchor="start">Optional activity MCP</text>
+<text x="777" y="411" font-size="19" fill="#b1c2d7" font-weight="400" text-anchor="start">Read-only client access</text>
+<text x="777" y="441" font-size="18" fill="#c6a1ff" font-weight="500" text-anchor="start" class="mono">services/mcp.py</text>
+</svg>

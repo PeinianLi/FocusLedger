@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="406" viewBox="0 0 1120 406" role="img">
+<title>活动问答与修改审批</title>
+<style>text{font-family:"Segoe UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif} .mono{font-family:Consolas,monospace}</style>
+<rect x="0" y="0" width="1120" height="406" rx="24" fill="#f5f8fc" stroke="none" opacity="1"/>
+<rect x="26" y="28" width="287" height="139" rx="16" fill="#ffffff" stroke="#cedae6" opacity="1"/>
+<rect x="42" y="52" width="46" height="46" rx="14" fill="#087764" stroke="none" opacity="0.12"/>
+<path d="M3 3h18v14H9l-6 4z M7 8h10 M7 12h6" stroke="#087764" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(53 63)"/>
+<text x="102" y="83" font-size="23" fill="#12253a" font-weight="600" text-anchor="start">你的问题</text>
+<text x="169" y="134" font-size="18" fill="#425971" font-weight="400" text-anchor="middle">今天哪个应用用得最久？</text>
+<rect x="384" y="28" width="315" height="139" rx="16" fill="#ffffff" stroke="#cedae6" opacity="1"/>
+<rect x="400" y="52" width="46" height="46" rx="14" fill="#435cce" stroke="none" opacity="0.12"/>
+<path d="M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" stroke="#435cce" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(411 63)"/>
+<text x="460" y="83" font-size="23" fill="#12253a" font-weight="600" text-anchor="start">本地模型</text>
+<text x="541" y="134" font-size="18" fill="#425971" font-weight="400" text-anchor="middle">通过 Ollama 选择工具与参数</text>
+<rect x="770" y="28" width="324" height="139" rx="16" fill="#ffffff" stroke="#cedae6" opacity="1"/>
+<rect x="786" y="52" width="46" height="46" rx="14" fill="#7849b4" stroke="none" opacity="0.12"/>
+<path d="M7 6l-5 6 5 6 M17 6l5 6-5 6 M14 3l-4 18" stroke="#7849b4" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(797 63)"/>
+<text x="846" y="83" font-size="23" fill="#12253a" font-weight="600" text-anchor="start">Python 工具</text>
+<text x="932" y="134" font-size="18" fill="#425971" font-weight="400" text-anchor="middle">查询账本，计算应用用时</text>
+<path d="M325 96h47" stroke="#435cce" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M372 96m-7-6 7 6-7 6" stroke="#435cce" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M711 96h47" stroke="#7849b4" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M758 96m-7-6 7 6-7 6" stroke="#7849b4" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M936 168v23q0 14-14 14H662q-14 0-14-14v-14" stroke="#7849b4" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M648 177m-6 7 6-7 6 7" stroke="#7849b4" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="805" y="233" font-size="18" fill="#7849b4" font-weight="600" text-anchor="middle">查询结果返回模型</text>
+<path d="M542 168v68q0 14-14 14H292q-12 0-12 12v9" stroke="#087764" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M280 271m-6-7 6 7 6-7" stroke="#087764" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M542 236q0 14 14 14h272q12 0 12 12v9" stroke="#a15414" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M840 271m-6-7 6 7 6-7" stroke="#a15414" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="26" y="280" width="522" height="101" rx="16" fill="#ffffff" stroke="#cedae6" opacity="1"/>
+<rect x="48" y="307" width="46" height="46" rx="14" fill="#087764" stroke="none" opacity="0.12"/>
+<path d="M12 2l9 4v6q0 6-9 10-9-4-9-10V6z M8 12l3 3 5-6" stroke="#087764" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(59 318)"/>
+<text x="111" y="322" font-size="22" fill="#087764" font-weight="600" text-anchor="start">回答</text>
+<text x="111" y="354" font-size="18" fill="#425971" font-weight="400" text-anchor="start">程序核对数字，标出缺少依据的数值</text>
+<rect x="572" y="280" width="522" height="101" rx="16" fill="#ffffff" stroke="#cedae6" opacity="1"/>
+<rect x="594" y="307" width="46" height="46" rx="14" fill="#a15414" stroke="none" opacity="0.12"/>
+<path d="M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3" stroke="#a15414" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(605 318)"/>
+<text x="657" y="322" font-size="22" fill="#a15414" font-weight="600" text-anchor="start">可选的活动修正</text>
+<text x="657" y="354" font-size="18" fill="#425971" font-weight="400" text-anchor="start">预览提案，批准或拒绝。批准后仍可撤销。</text>
+</svg>

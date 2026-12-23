@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="228" viewBox="0 0 1120 228" role="img">
+<title>FocusLedger</title>
+<style>text{font-family:"Segoe UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif} .mono{font-family:Consolas,monospace}</style>
+<rect x="0" y="0" width="1120" height="228" rx="24" fill="#0c1421" stroke="none" opacity="1"/>
+<defs><linearGradient id="water" x2="100%" y2="45%"><stop stop-color="#122333"/><stop offset=".54" stop-color="#0c1825"/><stop offset="1" stop-color="#103232"/></linearGradient><linearGradient id="bars" x2="0" y2="100%"><stop stop-color="#61ecc5"/><stop offset="1" stop-color="#239b93"/></linearGradient></defs>
+<rect x="0" y="0" width="1120" height="228" rx="24" fill="url(#water)" stroke="none" opacity="1"/>
+<rect x="47" y="59" width="66" height="66" rx="20" fill="#50d6b4" stroke="none" opacity="1"/>
+<path d="M9 24V10h17l-3 4H13v10zM16 17h6l-3 4h-3z" stroke="none" stroke-width="0" fill="#0d2526" stroke-linecap="round" stroke-linejoin="round" transform="translate(46 58) scale(2)"/>
+<text x="131" y="113" font-size="62" fill="#f3f9ff" font-weight="700" text-anchor="start">FocusLedger</text>
+<text x="49" y="169" font-size="25" fill="#b6d3dc" font-weight="500" text-anchor="start">把一天的活动，留在本机时间线上。</text>
+<path d="M594 41v138" stroke="#37535d" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 6"/>
+<text x="594" y="203" font-size="16" fill="#accccf" font-weight="400" text-anchor="middle" class="mono">08:00</text>
+<path d="M754 41v138" stroke="#37535d" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 6"/>
+<text x="754" y="203" font-size="16" fill="#accccf" font-weight="400" text-anchor="middle" class="mono">12:00</text>
+<path d="M914 41v138" stroke="#37535d" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 6"/>
+<text x="914" y="203" font-size="16" fill="#accccf" font-weight="400" text-anchor="middle" class="mono">16:00</text>
+<path d="M1074 41v138" stroke="#37535d" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 6"/>
+<text x="1074" y="203" font-size="16" fill="#accccf" font-weight="400" text-anchor="middle" class="mono">20:00</text>
+<path d="M579 56h507" stroke="#27434c" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M579 88h507" stroke="#27434c" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M579 120h507" stroke="#27434c" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M579 152h507" stroke="#27434c" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="588" y="143" width="12" height="9" rx="4" fill="url(#bars)" stroke="none" opacity="1"/>
+<rect x="604" y="138" width="12" height="14" rx="4" fill="url(#bars)" stroke="none" opacity="1"/>
+<rect x="620" y="145" width="12" height="7" rx="4" fill="url(#bars)" stroke="none" opacity="1"/>
+<rect x="636" y="123" width="12" height="29" rx="4" fill="url(#bars)" stroke="none" opacity="1"/>
+<rect x="652" y="106" width="12" height="46" rx="4" fill="url(#bars)" stroke="none" opacity="1"/>
+<rect x="668" y="111" width="12" height="41" rx="4" fill="url(#bars)" stroke="none" opacity="1"/>
+<rect x="684" y="101" width="12" height="51" rx="4" fill="url(#bars)" stroke="none" opacity="1"/>
+<rect x="700" y="73" width="12" height="79" rx="4" fill="url(#bars)" stroke="none" opacity="1"/>
+<rect x="716" y="93" width="12" height="59" rx="4" fill="url(#bars)" stroke="none" opacity="1"/>
+<rect x="732" y="126" width="12" height="26" rx="4" fill="url(#bars)" stroke="none" opacity="1"/>
+<rect x="748" y="136" width="12" height="16" rx="4" fill="url(#bars)" stroke="none" opacity="1"/>
+<rect x="764" y="141" width="12" height="11" rx="4" fill="url(#bars)" stroke="none" opacity="1"/>
+<rect x="780" y="127" width="12" height="25" rx="4" fill="url(#bars)" stroke="none" opacity="1"/>
+<rect x="796" y="135" width="12" height="17" rx="4" fill="url(#bars)" stroke="none" opacity="1"/>
+<rect x="812" y="133" width="12" height="19" rx="4" fill="url(#bars)" stroke="none" opacity="1"/>
+<rect x="828" y="129" width="12" height="23" rx="4" fill="url(#bars)" stroke="none" opacity="1"/>
+<rect x="844" y="105" width="12" height="47" rx="4" fill="url(#bars)" stroke="none" opacity="1"/>
+<rect x="860" y="88" width="12" height="64" rx="4" fill="url(#bars)" stroke="none" opacity="1"/>
+<rect x="876" y="106" width="12" height="46" rx="4" fill="url(#bars)" stroke="none" opacity="1"/>
+<rect x="892" y="80" width="12" height="72" rx="4" fill="url(#bars)" stroke="none" opacity="1"/>
+<rect x="908" y="54" width="12" height="98" rx="4" fill="url(#bars)" stroke="none" opacity="1"/>
+<rect x="924" y="65" width="12" height="87" rx="4" fill="#547793" stroke="none" opacity="1"/>
+<rect x="940" y="84" width="12" height="68" rx="4" fill="#547793" stroke="none" opacity="1"/>
+<rect x="956" y="105" width="12" height="47" rx="4" fill="#547793" stroke="none" opacity="1"/>
+<rect x="972" y="131" width="12" height="21" rx="4" fill="#547793" stroke="none" opacity="1"/>
+<rect x="988" y="136" width="12" height="16" rx="4" fill="#547793" stroke="none" opacity="1"/>
+<rect x="1004" y="125" width="12" height="27" rx="4" fill="#547793" stroke="none" opacity="1"/>
+<rect x="1020" y="108" width="12" height="44" rx="4" fill="#547793" stroke="none" opacity="1"/>
+<rect x="1036" y="128" width="12" height="24" rx="4" fill="#547793" stroke="none" opacity="1"/>
+<rect x="1052" y="137" width="12" height="15" rx="4" fill="#547793" stroke="none" opacity="1"/>
+<rect x="1068" y="143" width="12" height="9" rx="4" fill="#547793" stroke="none" opacity="1"/>
+<rect x="588" y="163" width="43" height="7" rx="3" fill="#88adf8" stroke="none" opacity="1"/>
+<rect x="636" y="163" width="107" height="7" rx="3" fill="#52ddbb" stroke="none" opacity="1"/>
+<rect x="748" y="163" width="59" height="7" rx="3" fill="#c3a3f9" stroke="none" opacity="1"/>
+<rect x="812" y="163" width="123" height="7" rx="3" fill="#52ddbb" stroke="none" opacity="1"/>
+<rect x="940" y="163" width="59" height="7" rx="3" fill="#88adf8" stroke="none" opacity="1"/>
+<rect x="1004" y="163" width="75" height="7" rx="3" fill="#c3a3f9" stroke="none" opacity="1"/>
+<path d="M914 32v147" stroke="#9ef9dd" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M908 29h12l-6 9z" stroke="#9ef9dd" stroke-width="1" fill="#9ef9dd" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

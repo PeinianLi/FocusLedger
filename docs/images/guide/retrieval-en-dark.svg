@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="305" viewBox="0 0 1120 305" role="img">
+<title>Local search with optional embeddings</title>
+<style>text{font-family:"Segoe UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif} .mono{font-family:Consolas,monospace}</style>
+<rect x="0" y="0" width="1120" height="305" rx="24" fill="#0e1622" stroke="none" opacity="1"/>
+<rect x="26" y="92" width="206" height="121" rx="16" fill="#172331" stroke="#314156" opacity="1"/>
+<path d="M2 10a8 8 0 1 0 16 0 8 8 0 1 0-16 0 M16 16l6 6" stroke="#57dfbe" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(117 116)"/>
+<text x="129" y="169" font-size="23" fill="#f2f7ff" font-weight="600" text-anchor="middle">Search</text>
+<text x="129" y="195" font-size="18" fill="#b1c2d7" font-weight="400" text-anchor="middle">Text query</text>
+<rect x="316" y="27" width="320" height="110" rx="16" fill="#172331" stroke="#314156" opacity="1"/>
+<rect x="316" y="48" width="5" height="68" rx="2" fill="#8bacff" stroke="none" opacity="1"/>
+<text x="341" y="74" font-size="22" fill="#8bacff" font-weight="600" text-anchor="start">Keyword matches</text>
+<text x="341" y="109" font-size="19" fill="#b1c2d7" font-weight="400" text-anchor="start">SQLite FTS5 · BM25</text>
+<path d="M232 152H270V82H305" stroke="#8bacff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M305 82m-7-6 7 6-7 6" stroke="#8bacff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M636 82H677V138H709" stroke="#8bacff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M709 138m-7-6 7 6-7 6" stroke="#8bacff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="316" y="168" width="320" height="110" rx="16" fill="#172331" stroke="#314156" opacity="1"/>
+<rect x="316" y="189" width="5" height="68" rx="2" fill="#c6a1ff" stroke="none" opacity="1"/>
+<text x="341" y="215" font-size="22" fill="#c6a1ff" font-weight="600" text-anchor="start">Optional embeddings</text>
+<text x="341" y="250" font-size="19" fill="#b1c2d7" font-weight="400" text-anchor="start">Cosine similarity</text>
+<path d="M232 152H270V223H305" stroke="#c6a1ff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M305 223m-7-6 7 6-7 6" stroke="#c6a1ff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M636 223H677V167H709" stroke="#c6a1ff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M709 167m-7-6 7 6-7 6" stroke="#c6a1ff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="719" y="63" width="375" height="179" rx="16" fill="#172331" stroke="#314156" opacity="1"/>
+<text x="747" y="107" font-size="24" fill="#f2f7ff" font-weight="600" text-anchor="start">Rank fusion</text>
+<text x="747" y="137" font-size="19" fill="#b1c2d7" font-weight="400" text-anchor="start">Reciprocal rank fusion (RRF)</text>
+<rect x="748" y="157" width="310" height="11" rx="5" fill="#314156" stroke="none" opacity="1"/>
+<rect x="748" y="157" width="214" height="11" rx="5" fill="#57dfbe" stroke="none" opacity="1"/>
+<rect x="748" y="179" width="310" height="11" rx="5" fill="#314156" stroke="none" opacity="1"/>
+<rect x="748" y="179" width="146" height="11" rx="5" fill="#57dfbe" stroke="none" opacity="1"/>
+<rect x="748" y="201" width="310" height="11" rx="5" fill="#314156" stroke="none" opacity="1"/>
+<rect x="748" y="201" width="95" height="11" rx="5" fill="#57dfbe" stroke="none" opacity="1"/>
+</svg>

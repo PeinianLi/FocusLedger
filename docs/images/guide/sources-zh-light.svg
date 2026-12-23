@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="500" viewBox="0 0 1120 500" role="img">
+<title>四类来源的数据去向</title>
+<style>text{font-family:"Segoe UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif} .mono{font-family:Consolas,monospace}</style>
+<rect x="0" y="0" width="1120" height="500" rx="24" fill="#f5f8fc" stroke="none" opacity="1"/>
+<text x="36" y="44" font-size="21" fill="#425971" font-weight="600" text-anchor="start">数据来自哪里</text>
+<text x="395" y="44" font-size="21" fill="#425971" font-weight="600" text-anchor="start">本机保存什么</text>
+<text x="769" y="44" font-size="21" fill="#425971" font-weight="600" text-anchor="start">从哪里查看</text>
+<rect x="24" y="65" width="1072" height="88" rx="15" fill="#ffffff" stroke="#cedae6" opacity="1"/>
+<rect x="45" y="86" width="46" height="46" rx="14" fill="#087764" stroke="none" opacity="0.12"/>
+<path d="M3 3h18v13H3z M12 16v5 M7 21h10" stroke="#087764" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(56 97)"/>
+<text x="109" y="105" font-size="22" fill="#12253a" font-weight="600" text-anchor="start">桌面活动</text>
+<text x="109" y="133" font-size="18" fill="#425971" font-weight="400" text-anchor="start">前台窗口与空闲时长</text>
+<text x="395" y="105" font-size="22" fill="#12253a" font-weight="600" text-anchor="start">活动账本</text>
+<text x="395" y="133" font-size="18" fill="#425971" font-weight="400" text-anchor="start">SQLite 采样与归档时间段</text>
+<text x="769" y="105" font-size="22" fill="#12253a" font-weight="600" text-anchor="start">看板与 AI 分析</text>
+<text x="769" y="133" font-size="18" fill="#425971" font-weight="400" text-anchor="start">时间线、应用、目标用时</text>
+<path d="M329 109h37" stroke="#087764" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M366 109m-7-6 7 6-7 6" stroke="#087764" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M703 109h37" stroke="#087764" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M740 109m-7-6 7 6-7 6" stroke="#087764" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="24" y="169" width="1072" height="88" rx="15" fill="#ffffff" stroke="#cedae6" opacity="1"/>
+<rect x="45" y="190" width="46" height="46" rx="14" fill="#435cce" stroke="none" opacity="0.12"/>
+<path d="M2 5h20v14H2z M2 6l10 8 10-8" stroke="#435cce" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(56 201)"/>
+<text x="109" y="209" font-size="22" fill="#12253a" font-weight="600" text-anchor="start">电子邮件</text>
+<text x="109" y="237" font-size="18" fill="#425971" font-weight="400" text-anchor="start">手动同步或导入文件</text>
+<text x="395" y="209" font-size="22" fill="#12253a" font-weight="600" text-anchor="start">邮件元数据</text>
+<text x="395" y="237" font-size="18" fill="#425971" font-weight="400" text-anchor="start">按邮箱别名隔离</text>
+<text x="769" y="209" font-size="22" fill="#12253a" font-weight="600" text-anchor="start">邮件看板</text>
+<text x="769" y="237" font-size="18" fill="#425971" font-weight="400" text-anchor="start">各账号收发统计</text>
+<path d="M329 213h37" stroke="#435cce" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M366 213m-7-6 7 6-7 6" stroke="#435cce" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M703 213h37" stroke="#435cce" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M740 213m-7-6 7 6-7 6" stroke="#435cce" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="24" y="273" width="1072" height="88" rx="15" fill="#ffffff" stroke="#cedae6" opacity="1"/>
+<rect x="45" y="294" width="46" height="46" rx="14" fill="#7849b4" stroke="none" opacity="0.12"/>
+<path d="M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6 M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0" stroke="#7849b4" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(56 305)"/>
+<text x="109" y="313" font-size="22" fill="#12253a" font-weight="600" text-anchor="start">屏幕截图</text>
+<text x="109" y="341" font-size="18" fill="#425971" font-weight="400" text-anchor="start">Windows，需单独开启</text>
+<text x="395" y="313" font-size="22" fill="#12253a" font-weight="600" text-anchor="start">发生变化的画面</text>
+<text x="395" y="341" font-size="18" fill="#425971" font-weight="400" text-anchor="start">DPAPI 保护图片内容</text>
+<text x="769" y="313" font-size="22" fill="#12253a" font-weight="600" text-anchor="start">本机回看器</text>
+<text x="769" y="341" font-size="18" fill="#425971" font-weight="400" text-anchor="start">回看、笔记、手动 OCR</text>
+<path d="M329 317h37" stroke="#7849b4" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M366 317m-7-6 7 6-7 6" stroke="#7849b4" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M703 317h37" stroke="#7849b4" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M740 317m-7-6 7 6-7 6" stroke="#7849b4" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="24" y="377" width="1072" height="88" rx="15" fill="#ffffff" stroke="#cedae6" opacity="1"/>
+<rect x="45" y="398" width="46" height="46" rx="14" fill="#a15414" stroke="none" opacity="0.12"/>
+<path d="M2 8l10-6 10 6z M5 11v7 M12 11v7 M19 11v7 M2 21h20" stroke="#a15414" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(56 409)"/>
+<text x="109" y="417" font-size="22" fill="#12253a" font-weight="600" text-anchor="start">银行流水 CSV</text>
+<text x="109" y="445" font-size="18" fill="#425971" font-weight="400" text-anchor="start">先预览，确认后导入</text>
+<text x="395" y="417" font-size="22" fill="#12253a" font-weight="600" text-anchor="start">交易记录</text>
+<text x="395" y="445" font-size="18" fill="#425971" font-weight="400" text-anchor="start">DPAPI 保护金额等内容</text>
+<text x="769" y="417" font-size="22" fill="#12253a" font-weight="600" text-anchor="start">命令行 observations</text>
+<text x="769" y="445" font-size="18" fill="#425971" font-weight="400" text-anchor="start">仅有日期的流水单独列出</text>
+<path d="M329 421h37" stroke="#a15414" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M366 421m-7-6 7 6-7 6" stroke="#a15414" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M703 421h37" stroke="#a15414" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M740 421m-7-6 7 6-7 6" stroke="#a15414" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
