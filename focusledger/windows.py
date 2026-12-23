@@ -15,24 +15,44 @@ from focusledger.agent.heartbeat import heartbeat_stale_after, latest_heartbeat
 from focusledger.agent.runner import AgentRunOptions, request_stop, run_agent
 from focusledger.config import AppConfig, default_data_dir
 from focusledger.db.connection import connect
-from focusledger.server.app import create_server
+from focusledger.server.app import STATIC_ROOT, create_server
 from focusledger.services import autostart, proactive, screenshots
 from focusledger.services.settings import get_setting, set_setting
 
 LOG = logging.getLogger(__name__)
 
 
-def badge(color: str = "#39DFBA"):
+def badge(color: str | None = None):
+    """Render the dashboard mark at Windows icon sizes using only Pillow."""
+    from xml.etree import ElementTree
+
     from PIL import Image, ImageDraw
 
-    image = Image.new("RGBA", (64, 64))
+    # The bundled SVG uses one rounded tile and two polygons in a 34-unit square.
+    # Supersample before Windows selects a small icon for the current display.
+    svg = ElementTree.parse(STATIC_ROOT / "focusledger.svg").getroot()
+    tile, *strokes = svg
+    scale = 16
+    side = int(svg.get("width")) * scale
+    image = Image.new("RGBA", (side, side))
     draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((1, 1, 62, 62), radius=15, fill="#10263E")
-    draw.rectangle((15, 14, 23, 49), fill="white")
-    draw.rectangle((22, 14, 48, 21), fill="white")
-    draw.rectangle((22, 29, 40, 36), fill="white")
-    draw.ellipse((37, 38, 53, 54), fill=color)
-    return image
+    x, y, w, h, r = (int(tile.get(k)) * scale for k in ("x", "y", "width", "height", "rx"))
+    draw.rounded_rectangle((x, y, x + w - 1, y + h - 1), radius=r, fill=tile.get("fill"))
+    for stroke in strokes:
+        points = [int(n) * scale for n in stroke.get("points").replace(",", " ").split()]
+        draw.polygon(points, fill=stroke.get("fill"))
+    if color:
+        # Leave the F unobstructed. The outline separates the dot from the tile.
+        draw.ellipse((21 * scale, 21 * scale, 33 * scale, 33 * scale),
+                     fill=color, outline=strokes[0].get("fill"), width=scale)
+    return image.resize((256, 256), Image.Resampling.LANCZOS)
+
+
+def _shortcut_icon(data: Path) -> Path:
+    # A new filename also refreshes Explorer's cached legacy blue F.
+    path = data / "focusledger-mint.ico"
+    badge().save(path, sizes=[(s, s) for s in (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)])
+    return path
 
 
 def create_shortcut(desktop: Path | None = None) -> Path:
@@ -47,8 +67,7 @@ def create_shortcut(desktop: Path | None = None) -> Path:
         raise FileExistsError(f"Unrelated shortcut already exists: {path}")
     data = default_data_dir().resolve()
     data.mkdir(parents=True, exist_ok=True)
-    icon_path = data / "focusledger-tray.ico"
-    badge().save(icon_path, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64)])
+    icon_path = _shortcut_icon(data)
     exe, arguments, working_dir = autostart.windows_launch(data, dashboard=True)
     link.TargetPath = exe
     link.Arguments = arguments
@@ -312,7 +331,7 @@ class Tray:
                     continue
                 old = self.kind
                 self.kind, self.label = status
-                color = {"paused": "#FFB84C", "error": "#FF6868", "running": "#39DFBA"}
+                color = {"paused": "#FFB84C", "error": "#FF6868", "running": None}
                 self.icon.icon = badge(color.get(self.kind, "#A9BCC9"))
                 self.icon.title = "FocusLedger · " + self.label
                 self.icon.update_menu()

@@ -147,6 +147,12 @@ class CollectorTests(unittest.TestCase):
             self.assertTrue(url.startswith("http://127.0.0.1:"))
             with urlopen(url, timeout=5) as page:
                 self.assertEqual(page.status, 200)
+                self.assertIn(b'href="/static/focusledger.svg"', page.read())
+            with urlopen(url + "static/workspace.js", timeout=5) as script:
+                self.assertIn(b'src="/static/focusledger.svg"', script.read())
+            with urlopen(url + "static/focusledger.svg", timeout=5) as icon:
+                self.assertEqual(icon.headers.get_content_type(), "image/svg+xml")
+                self.assertIn(b"<svg", icon.read())
             dashboard.open(analyst=True)
             self.assertEqual(browser.call_args.args[0], url + "#analyst")
         dashboard.close()
@@ -178,6 +184,17 @@ class DesktopTests(unittest.TestCase):
         action = task.Actions.Create.return_value
         self.assertEqual((action.Path, action.Arguments, action.WorkingDirectory), command)
 
+    @unittest.skipUnless(sys.platform == "win32", "Windows tray")
+    def test_tray_uses_the_dashboard_mark_and_preserves_status(self):
+        normal = windows.badge()
+        self.assertEqual(normal.getpixel((0, 0))[3], 0)
+        self.assertEqual(normal.getpixel((128, 45)), (80, 214, 180, 255))
+        self.assertEqual(normal.getpixel((82, 137)), (13, 37, 38, 255))
+        self.assertEqual(normal.getpixel((203, 203)), (80, 214, 180, 255))
+        paused = windows.badge("#FFB84C")
+        self.assertEqual(paused.getpixel((203, 203)), (255, 184, 76, 255))
+        self.assertEqual(paused.crop((0, 0, 256, 140)).tobytes(), normal.crop((0, 0, 256, 140)).tobytes())
+
     @unittest.skipUnless(sys.platform == "win32", "Windows shortcut")
     def test_shortcut_in_temporary_directory_does_not_start_sampling(self):
         from win32com.client.dynamic import Dispatch
@@ -191,4 +208,9 @@ class DesktopTests(unittest.TestCase):
             self.assertIn("-m focusledger tray", shortcut.Arguments)
             self.assertIn(f'"{tmp}"', shortcut.Arguments)
             self.assertTrue(shortcut.Arguments.endswith("--open"))
+            from PIL import Image
+
+            with Image.open(shortcut.IconLocation.rsplit(",", 1)[0]) as icon:
+                self.assertTrue({(16, 16), (32, 32), (48, 48), (256, 256)} <= icon.ico.sizes())
+                self.assertEqual(icon.convert("RGBA").tobytes(), windows.badge().tobytes())
             self.assertFalse((Path(tmp) / "focusledger.sqlite3").exists())

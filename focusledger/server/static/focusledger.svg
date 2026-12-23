@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34" width="34" height="34">
+  <!-- Keep the tile and the two strokes as simple shapes for the Windows icon renderer. -->
+  <rect x="1" y="1" width="32" height="32" rx="10" fill="#50d6b4"/>
+  <polygon points="9,24 9,10 26,10 23,14 13,14 13,24" fill="#0d2526"/>
+  <polygon points="16,17 22,17 19,21 16,21" fill="#0d2526"/>
+</svg>

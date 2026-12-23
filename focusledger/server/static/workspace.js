@@ -413,9 +413,7 @@
     return html`<div className="fl-shell">
       <aside className=${"fl-side"+(menu?" open":"")}>
         <div className="fl-logo"><a href="#overview" onClick=${()=>setMenu(false)}>
-          <svg viewBox="0 0 34 34" width="32" height="32" aria-hidden="true">
-            <rect x="1" y="1" width="32" height="32" rx="10" fill="#50d6b4"/>
-            <path d="M9 24V10h17l-3 4H13v10zM16 17h6l-3 4h-3z" fill="#0d2526"/></svg>
+          <img src="/static/focusledger.svg" width="32" height="32" alt=""/>
           FocusLedger</a>
           <button aria-label="导航菜单" className="fl-btn" aria-expanded=${menu} onClick=${()=>setMenu(!menu)}><${Icon} name=${menu?"close":"menu"}/></button></div>
         <nav aria-label="工作区">
