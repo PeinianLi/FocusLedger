@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 from sqlite3 import Connection
 from uuid import uuid4
@@ -62,26 +63,80 @@ def questions_through(conn: Connection, conversation_id: str, turn_id: str) -> l
     """Only user statements up to this turn can be evidence for memory curation."""
     return [row[0] for row in conn.execute(
         "SELECT question FROM conversation_turns WHERE conversation_id = ? "
-        "AND rowid <= (SELECT rowid FROM conversation_turns WHERE id = ?) ORDER BY rowid",
+        "AND rowid <= (SELECT rowid FROM conversation_turns WHERE id = ?) ORDER BY rowid DESC LIMIT 9",
         (conversation_id, turn_id),
-    )]
+    )][::-1]
 
 
-def page_history(conn: Connection, conversation_id: str | None = None) -> dict:
-    """Restore a selected page conversation, or the most recent answered page conversation."""
-    if conversation_id is None:
-        row = conn.execute(
-            "SELECT c.id FROM conversations c WHERE source = 'page' AND EXISTS "
-            "(SELECT 1 FROM conversation_turns t WHERE t.conversation_id = c.id) "
-            "ORDER BY updated_at DESC, c.rowid DESC LIMIT 1"
-        ).fetchone()
-        if row is None:
-            return {"conversation_id": None, "turns": []}
-        conversation_id = row["id"]
-    elif conn.execute("SELECT 1 FROM conversations WHERE id = ? AND source = 'page'",
-                      (conversation_id,)).fetchone() is None:
+PAGE_SIZE = 12
+
+
+def latest_page(conn: Connection) -> str | None:
+    row = conn.execute(
+        "SELECT c.id FROM conversations c WHERE source = 'page' AND EXISTS "
+        "(SELECT 1 FROM conversation_turns t WHERE t.conversation_id = c.id) "
+        "ORDER BY updated_at DESC, c.rowid DESC LIMIT 1"
+    ).fetchone()
+    return row["id"] if row else None
+
+
+def require_page(conn: Connection, conversation_id: str) -> None:
+    if not conn.execute("SELECT 1 FROM conversations WHERE id = ? AND source = 'page'",
+                        (conversation_id,)).fetchone():
         raise ValueError("No such page conversation.")
-    return {"conversation_id": conversation_id, "turns": recent_turns(conn, conversation_id, 10)}
+
+
+def page_history(conn: Connection, conversation_id: str | None = None, *, before: str | None = None) -> dict:
+    """Read one page. A stable cursor survives new answers and equal import timestamps."""
+    if conversation_id is None:
+        if before is not None:
+            raise ValueError("Missing conversation for history cursor.")
+        conversation_id = latest_page(conn)
+        if conversation_id is None:
+            return {"conversation_id": None, "turns": []}
+    require_page(conn, conversation_id)
+    sql = ("SELECT id, conversation_id, created_at, question, answer, model "
+           "FROM conversation_turns WHERE conversation_id = ? ")
+    params = [conversation_id]
+    if before is not None:
+        cursor = conn.execute(
+            "SELECT created_at, rowid FROM conversation_turns WHERE conversation_id = ? AND id = ?",
+            (conversation_id, before),
+        ).fetchone()
+        if cursor is None:
+            raise ValueError("No such history cursor.")
+        sql += "AND (created_at, rowid) < (?, ?) "
+        params.extend(cursor)
+    rows = conn.execute(sql + "ORDER BY created_at DESC, rowid DESC LIMIT ?", (*params, PAGE_SIZE + 1)).fetchall()
+    turns = [dict(row) for row in reversed(rows[:PAGE_SIZE])]
+    return {"conversation_id": conversation_id, "turns": turns,
+            "before": turns[0]["id"] if len(rows) > PAGE_SIZE else None}
+
+
+def recall_questions(conn: Connection, conversation_id: str, question: str, skip: int) -> list[dict]:
+    """Look up explicitly referenced older user statements in this thread only.
+
+    Rank literal topic overlaps in SQLite. No full chat export, embedding call,
+    assistant-generated claims, or other threads in the model's recall block.
+    """
+    if not re.search(r"上次|之前|以前|前面|提过|说过|接着|上回|earlier|last time|previously", question, re.I):
+        return []
+    topic = re.sub(r"上次|之前|以前|前面|提过|说过|接着|上回|我们|关于|什么|那个|记得|聊过|讨论|怎么", " ", question)
+    terms = [t for t in re.findall(r"[a-z0-9_-]{3,}", topic.lower())
+             if t not in {"the", "earlier", "last", "time", "previously", "what", "was", "did", "about", "you", "said"}]
+    for run in re.findall(r"[\u3400-\u9fff]{2,}", topic):
+        terms.extend(run[i:i + 2] for i in range(len(run) - 1))
+    terms = list(dict.fromkeys(terms))[:10]
+    if not terms:
+        return []
+    score = " + ".join("(instr(lower(question), ?) > 0)" for _ in terms)
+    rows = conn.execute(
+        f"SELECT substr(created_at,1,10) AS date_utc, substr(question,1,400) AS excerpt, {score} AS hits "
+        "FROM (SELECT created_at, question FROM conversation_turns WHERE conversation_id = ? "
+        "ORDER BY created_at DESC, rowid DESC LIMIT -1 OFFSET ?) "
+        "ORDER BY hits DESC, created_at DESC LIMIT 3", (*terms, conversation_id, skip),
+    )
+    return [{"date_utc": r["date_utc"], "excerpt": r["excerpt"]} for r in rows if r["hits"]]
 
 
 def list_conversations(conn: Connection, limit: int = 20) -> list[dict[str, object]]:

@@ -5,7 +5,10 @@ from focusledger.commands import (
     brief_cmd,
     classify_cmd,
     deliverable_cmd,
+    mail_cmd,
+    observations_cmd,
     mcp_cmd,
+    profile_bench_cmd,
     review_cmd,
     system_cmd,
     workday_cmd,
@@ -19,7 +22,10 @@ REGISTRARS = (
     system_cmd.register,
     analyst_cmd.register,
     brief_cmd.register,
+    mail_cmd.register,
+    observations_cmd.register,
     mcp_cmd.register,
+    profile_bench_cmd.register,
 )
 
 __all__ = ["REGISTRARS"]

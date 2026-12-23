@@ -18,7 +18,7 @@ import subprocess
 import sys
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime
 from sqlite3 import Connection
 
 from focusledger.services.classify import ENTERTAINMENT, GAMING

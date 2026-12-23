@@ -15,6 +15,10 @@ The first command starts the background collector. The second opens today’s da
 
 Press `Ctrl+C` in the dashboard terminal to stop the web server. The collector keeps running. Check it with `python -m focusledger status` and stop it with `python -m focusledger stop`.
 
+### Optional Windows screenshots
+
+Enable under **感知器管理 → 屏幕截图** after reviewing which displays to capture. Restart pre-upgrade tray and dashboard processes first. View the encrypted images using the tray or `python -m focusledger.services.screen_viewer`. The dashboard can stop capture and clear the local frame cache. Saved notes and external archive copies remain until separately removed. [Storage and privacy](SCREENSHOTS_ZH.md).
+
 ### First installation
 
 Use Python 3.11 or newer from the repository root. Collection runs on Windows and macOS. On macOS, use `python3` if needed and grant Screen Recording permission for window titles. Linux can query an existing ledger but cannot collect samples yet.
@@ -246,11 +250,13 @@ The output looks like this:
 ```text
 FocusLedger report server running.
   url: http://127.0.0.1:53127/
-  date: 2026-07-18 (live — follows today as it is collected)
+  initial activity date: 2026-07-18
   press Ctrl+C to stop
 ```
 
-Today's page is **live**: whenever the agent records new samples the page updates, **keeping your current zoom**. No need to rerun anything. `Ctrl+C` stops the server.
+Overview opens by default and refreshes local summaries every 30 seconds. **桌面活动** opens the live activity timeline and keeps the zoom level as new samples arrive. With `--date` the browser opens Activity on that date. A standalone HTML export contains only the activity snapshot. `Ctrl+C` stops the server.
+
+**电子邮件** reads stored mail counts. Explicitly allow manual Outlook access to discover, link or sync accounts. Refreshing a page does not contact Outlook. To inspect specific messages, enable mail history, manual access and **AI 只读查信** under **权限管理 → 电子邮件**. Open **AI 分析**, ask “What emails did I receive yesterday?” and click **读这封** for a source excerpt. Only the live dashboard supports this workflow. **感知器管理** lets you pause and resume collection. **权限管理** controls dashboard permissions independently of CLI, MCP and analyst settings. If a tray process started before the upgrade still serves the old API, run `python -m focusledger report` in a new terminal.
 
 Common options:
 
@@ -273,11 +279,23 @@ API calls must also carry this server's own address in the `Host` header, so a w
 
 ### Ask the local model from the page (Ask the Analyst)
 
-The **Ask the Analyst** panel at the top is section 13's `analyst ask`. Type a question (or click a sample) and press `Ctrl+Enter`.
+In **AI 分析**, press `Enter` to send or `Shift+Enter` for a new line. Enter during IME composition only confirms the candidate. `Ctrl+Enter` and `Cmd+Enter` still work.
+
+**Optional dictation** works in the live dashboard. Click the microphone and allow microphone access. Mandarin and English appear at the cursor, replacing any selection. Click stop to edit, press Enter or the send arrow to finish and submit, or press Esc to restore the draft. Hiding or leaving the page cancels capture. Each session lasts up to two minutes.
+
+Use the same Python environment that runs the dashboard. Run the following from the repository root. The one-time model download is about 134 MB.
+
+```powershell
+python -m pip install -e ".[voice]"
+python -m focusledger.services.dictation --install
+python -m focusledger report
+```
+
+Use a current Chrome or Edge browser. Audio goes only to a local loopback endpoint for transcription. FocusLedger does not save recordings. Submitted text follows normal analyst handling. If an old tray process is still running, use the new report page until the tray restarts.
 
 - While it works, the panel lists every tool the model calls and how long it took; expand one to see exactly the data the model received.
 - **Thinking**: for a model that thinks before answering (`qwen3.5:9b`, `qwen3:8b`, `deepseek-r1:8b`), its reasoning streams into a **Thinking** block, which folds away once the answer arrives; click it to read it again. Models that do not think show no block.
-- **Follow-ups** use the last four saved turns. Reloading restores the tab’s selected conversation. After a restart at a new address, the page opens the most recently answered page conversation. **New conversation** starts a fresh one. See section 13 to view or delete earlier conversations.
+- **Main thread** resumes the latest answered page conversation in pages of 12 turns. Ordinary model requests use the last four turns. Explicit references to older topics can retrieve up to three earlier user excerpts from this thread. Mail turns stay out of the saved history. See section 13 to view or delete earlier conversations.
 - **Folding**: the `-` / `+` button next to the title hides or shows the whole panel; the page remembers your choice. Older answers fold to their question when a new one arrives; click the question to open one again.
 - **Proposed changes** appear as cards under the answer: what would change and how the effective time moves. **Approve** writes it and refreshes the report, **Dismiss** drops it, and **Undo** on an applied card reverses it.
 - **Changes made for you**, at the bottom of the panel, lists every change ever approved, including ones from the terminal, each with its own **Undo**. It survives a page reload.
@@ -467,7 +485,7 @@ python -m focusledger analyst tool day_summary --args '{"date": "2026-08-07"}'  
 
 #### Saved conversations, memory and local search
 
-Each `analyst ask` starts a saved conversation and prints its ID. Use `--continue` to resume the most recently updated conversation, including one started on the report page. Use `--conversation` to select an ID explicitly. The `source` column in the list shows where it began (`cli` or `page`). SQLite stores each question and final answer with its timestamp and model. The page’s **New conversation** button starts a separate history.
+Each `analyst ask` starts a saved conversation and prints its ID. Use `--continue` to resume the most recently updated conversation, including one started on the report page. Use `--conversation` to select an ID explicitly. The `source` column in the list shows where it began (`cli` or `page`). SQLite stores each question and final answer with its timestamp and model. Older conversations retain their own IDs.
 
 ```bash
 python -m focusledger analyst ask "What about the day before?" --continue
@@ -638,6 +656,23 @@ Full disclosure cleans email addresses, URL paths and queries, file directories,
 
 The server supports per-request metadata and the older `initialize` handshake. The generated configuration sets `PYTHONPATH` for source checkouts. Protocol messages use stdout and startup notices use stderr.
 
+### Personal backtest and mailbox activity
+
+```powershell
+python -m focusledger profile-bench
+python -m focusledger profile-bench --model qwen3:8b --holdout 14
+python -m focusledger mail outlook-list
+python -m focusledger mail link school CODE1
+python -m focusledger mail sync --account school --days 7
+python -m focusledger mail overview --days 7
+```
+
+The first run uses offline rules. The second needs an installed model on local Ollama. Each target is a completed, observed day with at least seven usable dates in its preceding 28 calendar days. The report compares forecast accuracy with simple baselines and separates simulated preference checks from forecasts. The benchmark excludes mail. Keep the generated reports, labels and model inputs private.
+
+Open classic Outlook on Windows and sign in there. The list command prints account display names locally. Replace CODE1 with the matching store code. Repeat the link command with a new alias for each store. Run `mail sync` to scan all linked inboxes and sent folders on demand. Use `mail overview` for combined and per-account counts. Both commands default to 28 days. A successful scan only confirms access to Outlook’s local view. Check `partial` and `unavailable` accounts separately.
+
+For local exports use `python -m focusledger mail import archive "sent.mbox" --folder sent --preview`. Omit `--preview` to save the batch. EML files and directories of EML files also work. The local database stores pseudonymous keys, aliases, timestamps, folder and reply metadata. This is an application-level limit on a broader Outlook API. Treat the database as sensitive. `python -m focusledger mail forget school --yes` removes a local alias, its binding and events while leaving the original mailbox intact. [Detailed guide in Chinese](PERSONAL_BENCH_ZH.md).
+
 ## 14. Daily review and plan for tomorrow
 
 ```bash
@@ -661,6 +696,19 @@ Use a Python environment you intend to keep. After installation, run these once 
 python -m focusledger autostart install
 python -m focusledger tray --shortcut
 ```
+
+### Test Windows notifications
+
+Use **发送测试通知** in the running tray or run the following command.
+
+```powershell
+python -m focusledger tray --test-notification
+```
+
+This signals the tray for the same data directory. It does not start a collector or consume a daily reminder. Acknowledgment means the tray called the Windows API. Windows notification and Do Not Disturb settings control banner visibility.
+
+**Windows 主动提醒** toggles desktop suggestions (off by default). While collection is running and the desktop is unlocked, the tray checks permitted local summaries after about a minute and then every five minutes, without syncing mail. It sends at most one notice per source per local day between 08:00 and 22:00, spaced at least two hours apart. The bell on Overview and AI Analysis shows details. Escape and the close button collapse the panel. **今天不再提醒** mutes the source in both places through the rest of the day.
+
 
 - **After an update** sign in to your own account and look for the **F** icon in the notification area, possibly under the overflow arrow. Time before sign-in is left unrecorded.
 - **Start now** with `python -m focusledger tray`. This runs the tray and collector until you quit. The login task and shortcut use `pythonw.exe` without a console window.
@@ -896,3 +944,19 @@ python -m focusledger stop
 python -m focusledger dev reset-db --yes
 python -m focusledger start --background
 ```
+
+### Separate mail MCP server
+
+This optional stdio process is separate from the activity server. Set the MCP client executable to the absolute path of the local Python interpreter. Bind only the requested aliases and enable mail overview, local history, manual Outlook access and read-only AI mail access in the dashboard. Revoking any of these permissions blocks new queries.
+
+~~~powershell
+python -m focusledger.services.mail_counts_mcp --data-dir "$env:LOCALAPPDATA\FocusLedger" --account school --account personal
+~~~
+
+- Default mode exposes only `mail_counts` from the local snapshot. Replace the directory and aliases with your own. The server waits for the client's stdio messages.
+- Add `--read-inbox` for inbox titles and text excerpts from running classic Outlook. History is capped at 30 days and respects a shorter MCP limit. References expire after 15 minutes. Filtering is best effort.
+- Adding `--original-mail` alongside `--read-inbox` exposes unfiltered subjects, text and quoted replies. They can contain login codes or reset links. Only enable it with a trusted client. No attachments or send operations are exposed. A client may keep the results or send them to a cloud model.
+
+### Daily observations
+
+Run `python -m focusledger observations --help`. Bank CSV imports default to preview. On Windows add `--apply` to store protected records. Select individual sources for each date. Day-only transactions are listed separately from timed observations. See the [CSV format and deletion guide](OBSERVATIONS_ZH.md).

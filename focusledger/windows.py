@@ -6,7 +6,7 @@ import logging
 import threading
 import time
 import webbrowser
-from contextlib import closing
+from contextlib import ExitStack, closing
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -16,8 +16,8 @@ from focusledger.agent.runner import AgentRunOptions, request_stop, run_agent
 from focusledger.config import AppConfig, default_data_dir
 from focusledger.db.connection import connect
 from focusledger.server.app import create_server
-from focusledger.services import autostart
-from focusledger.services.settings import get_setting
+from focusledger.services import autostart, proactive, screenshots
+from focusledger.services.settings import get_setting, set_setting
 
 LOG = logging.getLogger(__name__)
 
@@ -132,6 +132,32 @@ def state(cfg: AppConfig) -> tuple[str, str]:
     return "running", "正在采集"
 
 
+def _tray_name(cfg):
+    key = str(cfg.database_path.resolve()).casefold().encode("utf-8")
+    return "Local\\FocusLedger-" + hashlib.sha256(key).hexdigest()[:32]
+
+
+def request_test_notification(cfg):
+    """Use the running tray, without launching another collector or opening a dashboard."""
+    import win32event
+    import pywintypes
+
+    name = _tray_name(cfg)
+    with ExitStack() as stack:
+        try:
+            request = win32event.OpenEvent(win32event.EVENT_MODIFY_STATE, False, name + "-test")
+            stack.callback(request.Close)
+            response = win32event.OpenEvent(win32event.SYNCHRONIZE | win32event.EVENT_MODIFY_STATE,
+                                            False, name + "-notified")
+            stack.callback(response.Close)
+        except pywintypes.error as exc:
+            raise RuntimeError("请先启动或重启新版 FocusLedger 托盘。") from exc
+        win32event.ResetEvent(response)
+        win32event.SetEvent(request)
+        if win32event.WaitForSingleObject(response, 8000) != win32event.WAIT_OBJECT_0:
+            raise RuntimeError("托盘没有确认发送，请检查托盘状态。")
+
+
 class Tray:
     def __init__(self, cfg: AppConfig):
         import pystray
@@ -143,12 +169,18 @@ class Tray:
         self.guard = threading.Lock()
         self.kind, self.label = "starting", "正在检查"
         self.autostart = autostart.status()
+        with closing(connect(cfg.database_path)) as db:
+            self.desktop_reminders = proactive.desktop_enabled(db)
         item, menu = pystray.MenuItem, pystray.Menu
         controls = menu(
             item(lambda _: self.label, None, enabled=False),
             menu.SEPARATOR,
             item("打开看板", self.action(self.dashboard.open), default=True),
             item("询问本地助手", self.action(lambda: self.dashboard.open(True))),
+            menu.SEPARATOR,
+            item("Windows 主动提醒", self.action(self.toggle_reminders),
+                 checked=lambda _: self.desktop_reminders),
+            item("发送测试通知", self.action(self.test_notification)),
             menu.SEPARATOR,
             item("启动采集", self.action(self.start), visible=lambda _: self.kind == "stopped"),
             item("暂停采集", menu(
@@ -158,6 +190,8 @@ class Tray:
                 item("直到手动恢复", self.action(lambda: self.set_pause("forever"))),
             )),
             item("恢复采集", self.action(lambda: self.set_pause(None))),
+            item("回看本机截图", self.action(self.review_screens)),
+            item("停止截图", self.action(self.stop_screens), visible=lambda _: "截图已开启" in self.label),
             menu.SEPARATOR,
             item("登录时自动启动", self.action(self.toggle_login),
                  checked=lambda _: self.autostart.installed),
@@ -168,8 +202,34 @@ class Tray:
     def notify(self, text):
         try:
             self.icon.notify(str(text)[:240], "FocusLedger")
+            return True
         except Exception:
             LOG.exception("Could not send notification")
+            return False
+
+    def test_notification(self):
+        return self.notify(proactive.TEST_MESSAGE)
+
+    def toggle_reminders(self):
+        with closing(connect(self.cfg.database_path)) as db:
+            enabled = not proactive.desktop_enabled(db)
+            set_setting(db, proactive.DESKTOP_SETTING, "1" if enabled else "0")
+            self.desktop_reminders = enabled
+        self.icon.update_menu()
+
+    def check_reminders(self):
+        from focusledger.platform.screen_windows import unlocked
+        from focusledger.server.app import _agent_status
+        from focusledger.services.sensors import Registry
+
+        if not self.desktop_reminders or not unlocked():
+            return
+        def send(text):
+            return not self.closing.is_set() and unlocked() and not paused_until(db) and self.notify(text)
+        with closing(connect(self.cfg.database_path)) as db:
+            if not paused_until(db):
+                proactive.notify_desktop(db, Registry(self.cfg, _agent_status),
+                                         datetime.now().astimezone(), send)
 
     def action(self, fn):
         def invoke(icon, item):
@@ -197,6 +257,16 @@ class Tray:
         if not duration:
             self.start()
 
+    def review_screens(self):
+        import subprocess
+        import sys
+        subprocess.Popen([sys.executable, "-B", "-m", "focusledger.services.screen_viewer"],
+                         creationflags=subprocess.CREATE_NO_WINDOW)
+
+    def stop_screens(self):
+        screenshots.disable(screenshots.archive(self.cfg))
+        self.notify("已停止截图，桌面活动采集设置不变。")
+
     def toggle_login(self):
         current = autostart.status()
         if current.detail.startswith("query failed"):
@@ -212,8 +282,10 @@ class Tray:
         finally:
             self.icon.stop()
 
-    def monitor(self, open_event, start_event):
+    def monitor(self, open_event, start_event, test, notified):
         import win32event
+
+        next_reminder = time.monotonic() + 60
 
         while not self.closing.wait(1):
             try:
@@ -221,7 +293,21 @@ class Tray:
                     self.dashboard.open()
                 if win32event.WaitForSingleObject(start_event, 0) == 0:
                     self.start()
+                if win32event.WaitForSingleObject(test, 0) == win32event.WAIT_OBJECT_0:
+                    if self.test_notification():
+                        win32event.SetEvent(notified)
                 status = state(self.cfg)
+                if status[0] == "running" and time.monotonic() >= next_reminder:
+                    next_reminder = time.monotonic() + 300
+                    try:
+                        self.check_reminders()
+                    except Exception:
+                        LOG.warning("Skipped desktop reminder check")
+                try:
+                    if screenshots.enabled(screenshots.archive(self.cfg)):
+                        status = (status[0], status[1] + " · 截图已开启")
+                except Exception:
+                    status = (status[0], status[1] + " · 截图库不可用")
                 if status == (self.kind, self.label):
                     continue
                 old = self.kind
@@ -236,8 +322,8 @@ class Tray:
                 LOG.exception("Tray status update failed")
                 self.closing.wait(5)
 
-    def run(self, open_event, start_event, open_dashboard):
-        monitor = threading.Thread(target=self.monitor, args=(open_event, start_event), daemon=True)
+    def run(self, open_event, start_event, open_dashboard, test, notified):
+        monitor = threading.Thread(target=self.monitor, args=(open_event, start_event, test, notified), daemon=True)
 
         def ready(icon):
             icon.visible = True
@@ -265,8 +351,7 @@ def run_tray(cfg: AppConfig, *, open_dashboard: bool = False):
     import win32event
     import winerror
 
-    key = str(cfg.database_path.resolve()).casefold().encode("utf-8")
-    name = "Local\\FocusLedger-" + hashlib.sha256(key).hexdigest()[:32]
+    name = _tray_name(cfg)
     opened = win32event.CreateEvent(None, False, False, name + "-open")
     existing = win32api.GetLastError() == winerror.ERROR_ALREADY_EXISTS
     start = win32event.CreateEvent(None, False, False, name + "-start")
@@ -274,7 +359,12 @@ def run_tray(cfg: AppConfig, *, open_dashboard: bool = False):
         if existing:
             win32event.SetEvent(opened if open_dashboard else start)
             return
-        Tray(cfg).run(opened, start, open_dashboard)
+        with ExitStack() as stack:
+            test = win32event.CreateEvent(None, False, False, name + "-test")
+            stack.callback(test.Close)
+            notified = win32event.CreateEvent(None, False, False, name + "-notified")
+            stack.callback(notified.Close)
+            Tray(cfg).run(opened, start, open_dashboard, test, notified)
     except Exception:
         LOG.exception("Windows notification area app failed")
         raise

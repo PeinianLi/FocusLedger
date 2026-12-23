@@ -110,3 +110,51 @@ class ConversationApiTests(unittest.TestCase):
         with closing(connect(self.config.database_path)) as conn:
             self.assertEqual(conversations.list_conversations(conn), [])
 
+    def test_main_thread_reuses_page_after_restart_and_works_without_ollama(self):
+        with mock.patch.object(llm, "installed_models", side_effect=AssertionError("unexpected model")), \
+             mock.patch.object(llm, "chat", side_effect=AssertionError("unexpected chat")):
+            with self.server() as server:
+                cid = self.ask(server, "上周我都干了些啥？", resume=True, model="not-installed")
+            with self.server() as server:
+                again = self.ask(server, "那具体玩了什么游戏？", resume=True, model="not-installed")
+                self.assertEqual(cid, again)
+                _, data = self.request(server, "/api/analyst/conversation")
+                self.assertEqual(len(data["turns"]), 2)
+                self.assertIn("游戏", data["turns"][-1]["answer"])
+                self.assertEqual(self.request(server, "/api/analyst/conversation?id="+cid+"&before=bad")[0],404)
+
+    def test_refresh_can_resume_running_job(self):
+        started, release = threading.Event(), threading.Event()
+        def chat(*args, **kwargs):
+            started.set()
+            release.wait(4)
+            return {"message": {"content": "Test"}}
+        with mock.patch.object(llm, "chat", chat), mock.patch.object(analyst, "resolve_tool_mode", return_value="native"):
+            with self.server() as server:
+                _, job = self.request(server,"/api/analyst/ask",dict(question="test",resume=True))
+                try:
+                    self.assertTrue(started.wait(2))
+                    status, payload = self.request(server,"/api/analyst/conversation")
+                    self.assertEqual(status,200)
+                    self.assertEqual(payload["active"]["id"],job["id"])
+                finally:
+                    release.set()
+                for _ in range(100):
+                    if self.request(server, "/api/analyst/jobs/"+job["id"])[1]["status"] != "running":
+                        break
+                    time.sleep(.02)
+                self.assertNotIn("active",self.request(server,"/api/analyst/conversation")[1])
+
+    def test_transient_mail_breaks_an_implicit_weekly_followup(self):
+        def chat(config, messages, **options):
+            if messages[-1]["role"] == "tool":
+                return {"message": {"content": "Please clarify."}}
+            return {"message": {"tool_calls": [{"function": {"name": "list_days", "arguments": {}}}]}}
+        with mock.patch.object(llm, "chat", chat), mock.patch.object(analyst, "resolve_tool_mode", return_value="native"):
+            with self.server() as server:
+                cid = self.ask(server, "上周我玩了什么游戏？", resume=True)
+                self.ask(server, "今天有什么邮件？", conversation_id=cid)
+                self.ask(server, "那你仔细识别一下呢", conversation_id=cid)
+                _, data = self.request(server, "/api/analyst/conversation")
+                self.assertEqual(len(data["turns"]), 2)
+                self.assertEqual(data["turns"][-1]["answer"], "Please clarify.")

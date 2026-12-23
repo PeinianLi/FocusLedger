@@ -15,6 +15,10 @@ python -m focusledger report
 
 在看板终端按 `Ctrl+C` 只会关闭看板服务。用 `python -m focusledger status` 查看采集状态，用 `python -m focusledger stop` 停止后台采集。
 
+### Windows 截图（可选）
+
+看板「感知器管理 → 屏幕截图」默认关闭。升级后先重启旧托盘及看板。开启后用托盘回看，或运行 `python -m focusledger.services.screen_viewer`。详见[双屏采样、清理和隐私](SCREENSHOTS_ZH.md)。
+
 ### 首次安装
 
 在仓库根目录，用 Python 3.11 或更高版本安装依赖。Windows 和 macOS 支持采集。macOS 上可将 `python` 换成 `python3`，读取窗口标题需要「屏幕录制」权限。Linux 可以查询已有账本，暂不支持采集。
@@ -246,11 +250,13 @@ python -m focusledger report --today
 ```text
 FocusLedger report server running.
   url: http://127.0.0.1:53127/
-  date: 2026-07-18 (live — follows today as it is collected)
+  initial activity date: 2026-07-18
   press Ctrl+C to stop
 ```
 
-页面是**实时**的：agent 每采一批新数据，网页会自动刷新内容，**并且保留你当前的缩放位置**。不需要重新跑命令。`Ctrl+C` 停止服务。
+默认显示 **今日概览**，本地统计每 30 秒刷新。点击 **桌面活动** 查看实时报告，时间线刷新时保留当前缩放。指定 `--date` 会直接进入历史活动页。导出 HTML 只包含当天的活动快照。用 `Ctrl+C` 停止看板服务，采集器仍可继续运行。
+
+**电子邮件** 显示本地记录。先在经典版 Outlook 登录，再开启「手动访问经典版 Outlook」并选择添加账号或同步。刷新图表不会访问 Outlook。需要查询具体邮件时，到 **权限管理 → 电子邮件** 保持本地历史和手动访问开启，另行开启「AI 只读查信」。在 **AI 分析** 问「昨天有什么邮件？」或「总结最近 7 天 school 邮箱的重要邮件」，把 school 换成实际别名。**感知器管理** 可以暂停或恢复采集，**权限管理** 可关闭看板控制、隐藏指定感知器的首页统计或关闭看板邮件访问。原有命令行、MCP 和分析器配置保持独立。若升级前的托盘仍在提供旧服务，可另开终端运行 `python -m focusledger report`。
 
 常用参数：
 
@@ -273,11 +279,23 @@ python -m focusledger report --date 2026-07-16       # 打开时先显示历史�
 
 ### 在页面里问本地模型（Ask the Analyst）
 
-页面上方的 **Ask the Analyst** 面板就是第 13 节的 `analyst ask`：输入问题（或点一个示例问题），`Ctrl+Enter` 发送。
+在 **AI 分析** 输入问题，按 `Enter` 发送，按 `Shift+Enter` 换行。中文输入法选词时回车不会发送。原来的 `Ctrl+Enter` 和 `⌘+Enter` 也可用。
+
+**语音输入（可选）**　点击输入框右侧的麦克风，允许浏览器使用麦克风。说话时中英文会逐步填入光标位置，若已选中文字会替换选区。再点一次停止，检查后即可编辑。按 Enter 或点发送箭头会先收尾再发送。按 Esc 取消本次听写，恢复原来的草稿。离开页面或切到后台会取消听写，单次最长两分钟。
+
+首次安装时，在仓库根目录用启动看板的 Python 环境运行以下命令。模型约 134 MB，只需下载一次。
+
+```powershell
+python -m pip install -e ".[voice]"
+python -m focusledger.services.dictation --install
+python -m focusledger report
+```
+
+语音通过本机回环接口交给本地模型处理，不保存录音。仅发送后的文字进入原有分析流程。请使用当前版本的 Chrome 或 Edge 打开本机看板。若旧托盘仍在为页面提供服务，使用上面新启动的看板，或下次登录后从托盘打开。
 
 - 回答过程中会实时列出模型调用了哪些工具、各花了多久；点开每一条能看到模型拿到的原始数据。
 - **思维链**：会先思考再回答的模型（`qwen3.5:9b`、`qwen3:8b`、`deepseek-r1:8b`），思考过程会实时显示在 **Thinking** 块里，答案出来后自动收起，点一下可以再展开。不支持思考的模型不显示这一块。
-- **追问**使用最近 4 轮已保存的问答。刷新会恢复本标签页选中的对话；服务重启后地址变化时，会恢复最近一次已有答复的网页对话。点 **New conversation** 开始新对话。查看或删除先前对话的命令见第 13 节。
+- **主对话**默认恢复最近一次有回答的网页对话。每次载入 12 轮，点「查看更早的对话」向前翻。普通模型请求带最近 4 轮，明确追溯某个话题时还可取回本对话最多 3 段较早的问题。邮件问答不进入这段历史。查看或删除对话的命令见第 13 节。
 - **折叠**：标题旁的 `-` / `+` 按钮收起或展开整个面板，页面会记住你的选择。新回答出来时，旧回答折叠成一行问题，点问题可以重新展开。
 - **修改提案**以卡片形式出现在回答下面，写明要改什么、有效时间会怎么变。**Approve** 写入并刷新报告，**Dismiss** 放弃，已写入的卡片上点 **Undo** 撤销。
 - 面板底部的 **Changes made for you** 列出所有批准过的修改（包括在终端里批准的），每条都有自己的 **Undo**，刷新页面也还在。
@@ -472,7 +490,7 @@ python -m focusledger analyst tool day_summary --args '{"date": "2026-08-07"}'  
 
 #### 已保存的对话、记忆与本地检索
 
-每次运行 `analyst ask` 默认新开一段对话并打印 ID。`--continue` 接着最近更新的一段对话提问，包括从报告页面开始的对话。`--conversation` 用于指定 ID。列表中的来源（`cli` 或 `page`）表示最初创建对话的位置。SQLite 保存每轮的提问、最终答案、时间和模型。页面上的 **New conversation** 会另起一段历史。
+每次运行 `analyst ask` 默认新开一段对话并打印 ID。`--continue` 接着最近更新的一段对话提问，包括从报告页面开始的对话。`--conversation` 用于指定 ID。列表中的来源（`cli` 或 `page`）表示最初创建对话的位置。SQLite 保存每轮的提问、最终答案、时间和模型。网页会沿用最近有回答的网页对话，旧对话保留原来的 ID。
 
 ```bash
 python -m focusledger analyst ask "那前一天呢？" --continue
@@ -644,6 +662,19 @@ python -m focusledger mcp log --limit 20 --json
 
 服务支持逐次请求的元数据，也支持旧协议的 `initialize` 握手。源码运行时，生成的配置会设置 `PYTHONPATH`。标准输出承载协议消息，启动提示写到 stderr。
 
+### 个人行为回测与多邮箱感知
+
+```powershell
+python -m focusledger profile-bench
+python -m focusledger profile-bench --model qwen3:8b --holdout 14
+python -m focusledger mail outlook-list
+python -m focusledger mail link school CODE1
+python -m focusledger mail sync --account school --days 7
+python -m focusledger mail overview --days 7
+```
+
+第一条只跑规则。第二条需要已安装的本地模型。两者均不使用邮件。邮箱命令要求已打开经典版 Outlook。将 CODE1 换成第一条邮箱命令显示的存储编号，多个账号分别绑定后可直接用 `mail sync` 和 `mail overview`。登录和续期由 Outlook 管理。详见[多邮箱操作、导入、撤销与实验设计](PERSONAL_BENCH_ZH.md)。
+
 ## 14. 日报与明日计划
 
 ```bash
@@ -668,6 +699,21 @@ deliverable 进展、注意力与分心、复盘、明日计划、missing data�
 python -m focusledger autostart install
 python -m focusledger tray --shortcut
 ```
+
+### Windows 通知测试
+
+在现有托盘菜单点「发送测试通知」，或者执行以下命令。
+
+```powershell
+python -m focusledger tray --test-notification
+```
+
+命令只通知同一数据目录下正在运行的新版托盘。成功回执表示已调用系统接口，横幅显示由 Windows 通知设置和勿扰状态决定。测试不启动采集，不消耗正式提醒额度。
+
+- 托盘右键「Windows 主动提醒」可开关，初始默认关闭。开启后即使看板未打开也会检查。采集正常运行、桌面解锁时，约每 5 分钟查看获准的本地摘要，首次检查在启动约 1 分钟后。不会主动连接邮箱。
+- 当地时间 08:00 至 22:00 之间才会尝试发送。每个来源每天最多 1 条，相邻提醒至少间隔 2 小时。通知仅显示来源，详情在概览或 AI 分析页右上角的铃铛中。
+- 点铃铛、叉号或 Esc 只收起面板。「今天不再提醒」会将该来源静音至本地次日，影响看板和托盘。可在权限管理中关闭对应感知器的主动提示。
+
 
 - **更新重启后**　登录自己的 Windows 账户，通知区域会出现 **F** 图标。图标可能收在任务栏的上箭头里。未登录的时间不会被补录。
 - **现在就用**　运行 `python -m focusledger tray` 启动托盘和采集器。用命令行启动时终端会等待托盘退出。登录自启和桌面快捷方式都使用无控制台窗口的 `pythonw.exe`。
@@ -904,3 +950,19 @@ python -m focusledger stop
 python -m focusledger dev reset-db --yes
 python -m focusledger start --background
 ```
+
+### 独立的邮件 MCP
+
+这是可选的标准输入输出服务，和活动 MCP 分开运行。给客户端配置本机 Python 的绝对路径，以下参数使用示例邮箱别名。绑定邮箱后，要在看板允许概览、本地邮件记录、手动访问 Outlook 和 AI 只读查信。关闭任一权限即可阻止新查询。
+
+~~~powershell
+python -m focusledger.services.mail_counts_mcp --data-dir "$env:LOCALAPPDATA\FocusLedger" --account school --account personal
+~~~
+
+- 默认只提供 `mail_counts`，读取已有统计。只传需要的别名，目录按实际配置修改。服务等待客户端消息，手动运行时可按 Ctrl+C 退出。
+- 加 `--read-inbox` 才能从正在运行的经典 Outlook 读取收件箱标题和正文片段。历史查询最多 30 天，同时受 MCP 历史上限约束。列表返回的引用 15 分钟内有效。默认过滤不保证移除所有私密信息。
+- 同时加 `--original-mail` 会把未经脱敏的标题、纯文本和引用历史交给客户端，可能包含验证码和重置链接。仅给可信客户端启用。服务器不读取附件，也不代发邮件。客户端可以另行保留数据或转发给云模型。
+
+### 每日观察记录
+
+运行 `python -m focusledger observations --help`。银行 CSV 先预览，明确加 `--apply` 才写入。按天查询只读取点名的数据源。日期级流水单列，避免捏造交易时刻。详见[导入与移除](OBSERVATIONS_ZH.md)。

@@ -12,7 +12,6 @@ from focusledger.services.classify import (
     CATEGORIES,
     label_unknowns_with_llm,
     list_rules,
-    remove_rule,
     CATEGORY_LABELS,
     SCOPES,
     add_correction,

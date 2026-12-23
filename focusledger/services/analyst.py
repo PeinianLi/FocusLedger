@@ -821,6 +821,7 @@ class AnalysisResult:
     memory_prompt_tokens: int = 0
     memory_output_tokens: int = 0
     memory_seconds: float = 0.0
+    turn_id: str | None = None
 
     def to_json_dict(self) -> dict[str, object]:
         return {
@@ -891,11 +892,14 @@ def analyze(
     if conversation_id is not None:
         history = conversations.recent_turns(conn, conversation_id, MAX_HISTORY_TURNS)
     timeout = timeout or max(float(getattr(config, "llm_timeout_seconds", 120)), 300.0)
+    recalled = []
+    if conversation_id and allow_search and public_tools is None and not context.asks_about_memory(question):
+        recalled = conversations.recall_questions(conn, conversation_id, question, MAX_HISTORY_TURNS)
     mode = resolve_tool_mode(config, model, tool_mode, timeout)
     ledger = Ledger(conn, config)
     request = context.assemble(
         ledger, config, question, history, mode=mode, allow_search=allow_search,
-        tools=TOOLS, public_tools=public_tools, public_instructions=public_instructions,
+        tools=TOOLS, public_tools=public_tools, public_instructions=public_instructions, recalled=recalled,
     )
     messages = request.messages
     schemas = [tool.schema() for tool in request.tools]
@@ -1001,6 +1005,7 @@ def analyze(
     if result.answer:
         if conversation_id is not None:
             turn_id = conversations.append_turn(conn, conversation_id, question, result.answer, model)
+            result.turn_id = turn_id
         if request.memory_error:
             result.memory_notices.append(request.memory_error)
         elif config.memory_enabled:

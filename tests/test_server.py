@@ -199,6 +199,21 @@ class DaysAndAnalystTests(ServerTestCase):
         )
         self.assertEqual(payload["archived"]["days"], 0)
 
+    def test_every_write_rejects_foreign_browser_origins_before_dispatch(self) -> None:
+        for method, path in (("POST", "/api/memory"), ("DELETE", "/api/memory/sample"),
+                             ("POST", "/api/memory/log/1/undo"), ("POST", "/api/changes/1/undo"),
+                             ("POST", "/api/analyst/proposals/1"), ("POST", "/api/analyst/ask")):
+            with self.subTest(method=method, path=path):
+                request = urllib.request.Request(
+                    self.base_url + path, data=b"{}", method=method,
+                    headers={"Content-Type": "application/json", "Origin": "https://example.invalid"},
+                )
+                with self.assertRaises(urllib.error.HTTPError) as err:
+                    urllib.request.urlopen(request, timeout=5)
+                with err.exception as resp:
+                    self.assertEqual(resp.code, 403)
+                    self.assertEqual(json.load(resp)["error"], "unexpected origin")
+
     def test_api_refuses_a_foreign_host_header(self) -> None:
         host, port = self.server.server_address[:2]
         for method, path in [("GET", "/api/days"), ("POST", "/api/analyst/ask")]:

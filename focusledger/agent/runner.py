@@ -16,6 +16,7 @@ from focusledger.services.alerts import DistractionTracker, notify, record_distr
 from focusledger.services.attention import AttentionPolicy
 from focusledger.services.classify import classify, load_rule_context
 from focusledger.services.retention import apply_retention
+from focusledger.services.screenshots import Recorder
 from focusledger.services.workday import ACTIVE as WORKDAY_ACTIVE
 from focusledger.services.workday import OVERTIME as WORKDAY_OVERTIME
 from focusledger.services.workday import current_session
@@ -53,6 +54,7 @@ def _collect(config: AppConfig, options: AgentRunOptions) -> None:
         cooldown_seconds=config.notification_cooldown_seconds,
     )
 
+    recorder = Recorder(config)
     heartbeats = HeartbeatThrottle()
 
     with closing(connect(config.database_path)) as conn:
@@ -68,6 +70,7 @@ def _collect(config: AppConfig, options: AgentRunOptions) -> None:
 
             until = paused_until(conn)
             if until:
+                recorder.tick(conn, paused=True)
                 tracker.reset()
                 if options.once or options.max_samples is not None:
                     write_heartbeat(conn, device_id=config.device_id, status="stopped",
@@ -131,6 +134,7 @@ def _collect(config: AppConfig, options: AgentRunOptions) -> None:
                 )
                 heartbeats.beat(conn, device_id=config.device_id)
                 _check_distraction(conn, config, tracker, snapshot)
+                recorder.tick(conn, snapshot, idle_seconds)
             except Exception as exc:
                 LOGGER.exception("agent sample failed")
                 heartbeats.beat(conn, device_id=config.device_id, status="error", message=str(exc))
@@ -140,7 +144,7 @@ def _collect(config: AppConfig, options: AgentRunOptions) -> None:
                 write_heartbeat(conn, device_id=config.device_id, status="stopped", message="agent completed")
                 break
 
-            next_sample = time.monotonic() + config.poll_interval_seconds
+            next_sample = recorder.next_poll(time.monotonic(), config.poll_interval_seconds)
 
 
 def _system_local_date(

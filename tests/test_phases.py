@@ -280,7 +280,7 @@ class ClassifyTests(Fixture):
 
     def test_llm_labels_are_validated_before_being_stored(self) -> None:
         from focusledger.services.classify import (
-            add_rule, build_label_prompt, label_unknowns_with_llm, list_rules, parse_label_reply,
+            build_label_prompt, label_unknowns_with_llm, list_rules, parse_label_reply,
         )
 
         targets = [

@@ -42,13 +42,26 @@ class BundleLayoutTests(unittest.TestCase):
             "/static/vendor/htm.umd.js",
             "/static/app.js",
             "/static/app.css",
+            "/static/workspace.css",
+            "/static/workspace.js",
+            "/static/dictation.js",
         ]:
             self.assertIn(ref, html, f"index.html does not load {ref}")
         self.assertIn('id="root"', html)
 
+    def test_workspace_dependencies_load_before_the_app(self) -> None:
+        html = INDEX.read_text(encoding="utf-8")
+        for asset in ("workspace.js", "dictation.js"):
+            self.assertTrue((STATIC / asset).is_file())
+            self.assertLess(html.index("/static/" + asset), html.index("/static/app.js"))
+        self.assertTrue((STATIC / "workspace.css").is_file())
+        worklet = "dictation-worklet.js"
+        self.assertTrue((STATIC / worklet).is_file())
+        self.assertIn("/static/" + worklet, (STATIC / "dictation.js").read_text(encoding="utf-8"))
+
     def test_no_external_origins_are_referenced(self) -> None:
         """The UI must work with no network beyond the local server."""
-        for path in [INDEX, APP_JS, APP_CSS]:
+        for path in [INDEX, *STATIC.glob("*.js"), *STATIC.glob("*.css")]:
             text = path.read_text(encoding="utf-8")
             self.assertIsNone(
                 re.search(r"https?://(?!127\.0\.0\.1|localhost)", text),

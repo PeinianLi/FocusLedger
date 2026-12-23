@@ -16,7 +16,7 @@ from focusledger.services.context import (
     _REMEMBER,
     _SENSITIVE,
     asks_about_memory,
-    reply_guidance,
+    reply_guidance as reply_guidance,  # Re-export for callers of the original API.
 )
 
 LOGGER = logging.getLogger(__name__)

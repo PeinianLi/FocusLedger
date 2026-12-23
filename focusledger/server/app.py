@@ -28,7 +28,7 @@ from focusledger.agent.heartbeat import heartbeat_stale_after, latest_heartbeat
 from focusledger.config import AppConfig
 from focusledger.services.context import local_brief
 from focusledger.db.connection import connect
-from focusledger.services import analyst, changes, conversations, memory
+from focusledger.services import analyst, changes, conversations, dictation, mail_reader, memory, sensors, weekly
 from focusledger.services import llm as llm_service
 from focusledger.services.attention import AttentionPolicy
 from focusledger.services.report import build_report_data
@@ -66,6 +66,8 @@ class ReportServer(ThreadingHTTPServer):
         self.initial_day = initial_day
         self.policy = AttentionPolicy.from_config(config)
         self.analyst_jobs = AnalystJobs(config)
+        self.dictation = dictation.Dictation(config.data_dir)
+        self.sensors = sensors.Registry(config, _agent_status)
         super().__init__(address, ReportRequestHandler)
 
     @property
@@ -95,21 +97,41 @@ class AnalystJobs:
         self._jobs: dict[str, dict[str, object]] = {}
         self._proposals: dict[str, tuple[changes.Proposal, dict[str, object]]] = {}
         self._running: str | None = None
+        self._mail_epoch = 0
+        # A mail turn is deliberately absent from SQLite, but it still breaks
+        # an implicit weekly follow-up in the current live conversation.
+        self._last_mail_thread: str | None = None
 
     def start(self, question: str, model: str | None, think: bool | None,
               history: list[dict[str, str]] | None = None,
-              conversation_id: str | None = None) -> dict[str, object]:
+              conversation_id: str | None = None, mail_parent: str | None = None, *,
+              resume: bool = False) -> dict[str, object]:
         with self._lock:
             if self._running:
                 raise AnalystBusy(self._running)
+            self._expire_mail()
+            is_mail = mail_reader.wants_mail(question)
+            selected = None
+            if mail_parent is not None:
+                old = self._jobs.get(mail_parent)
+                number = mail_reader.ordinal(question)
+                if (not is_mail or not old or not conversation_id or old["conversation_id"] != conversation_id
+                        or not number or number > len(old.get("_refs", []))):
+                    raise ValueError("邮件索引已失效，请重新查信。")
+                selected = old["_refs"][number-1]
             with closing(connect(self._config.database_path)) as conn:
+                if resume and conversation_id is None:
+                    conversation_id = conversations.latest_page(conn)
                 if conversation_id is None:
-                    conversation_id = conversations.start(conn, "page", history=history)
+                    conversation_id = conversations.start(conn, "page", history=None if is_mail else history)
                 else:
-                    conversations.recent_turns(conn, conversation_id, 0)
+                    conversations.require_page(conn, conversation_id)
             job_id = uuid.uuid4().hex[:12]
+            after_mail = self._last_mail_thread == conversation_id
+            self._last_mail_thread = conversation_id if is_mail else None
             self._jobs[job_id] = {
                 "id": job_id,
+                "mail": is_mail,
                 "conversation_id": conversation_id,
                 "status": "running",
                 "question": question,
@@ -124,18 +146,63 @@ class AnalystJobs:
                     self._proposals.pop(str(state["id"]), None)
                 del self._jobs[old]
             self._running = job_id
+            epoch = self._mail_epoch
         snapshot = self.get(job_id)
-        threading.Thread(
-            target=self._run, args=(job_id, question, model, think, conversation_id), daemon=True
-        ).start()
+        if is_mail:
+            args = (job_id, question, model or analyst.analyst_model(self._config), selected, epoch)
+            threading.Thread(target=self._read_mail, args=args, daemon=True).start()
+        else:
+            threading.Thread(
+                target=self._run, args=(job_id, question, model, think, conversation_id, after_mail), daemon=True
+            ).start()
         return snapshot  # type: ignore[return-value]
+
+    def after_mail(self, conversation_id: str) -> bool:
+        with self._lock:
+            return conversation_id == self._last_mail_thread
+
+    def active_page(self) -> dict | None:
+        # Mail is deliberately ephemeral and never restored into the main thread.
+        with self._lock:
+            job = self._jobs.get(self._running)
+            if job and not job["mail"]:
+                return {key: job[key] for key in ("id", "conversation_id", "status", "question", "model")}
+        return None
+
+    def _expire_mail(self, invalidate=False):
+        for key, job in list(self._jobs.items()):
+            if job.get("mail") and job.get("finished") and (invalidate or time.time()-job["finished"] > 600):
+                del self._jobs[key]
+
+    def invalidate_mail(self):
+        with self._lock:
+            self._mail_epoch += 1
+            self._expire_mail(invalidate=True)
+
+    def _read_mail(self, job_id, question, model, selected, epoch):
+        try:
+            with closing(connect(self._config.database_path)) as conn:
+                if mail_reader.ordinal(question) is not None and selected is None:
+                    result, refs = {"answer":"请先查询邮箱，然后点击列表中对应的「读这封」。"}, []
+                else:
+                    result, refs = mail_reader.answer(conn, self._config, question, model, selected)
+            update = dict(status="done", tool_mode="mail", _refs=refs, **result)
+        except Exception:
+            # A provider traceback may contain mail text. Never copy it to the client or log.
+            update = dict(status="error", error="读取邮件失败。请检查经典版 Outlook、邮箱绑定和访问权限。")
+        with self._lock:
+            if epoch != self._mail_epoch:
+                update = dict(status="error", error="邮箱权限或账号已变更，请重新查信。")
+            self._jobs[job_id].update(update, finished=time.time())
+            self._running = None
 
     def get(self, job_id: str) -> dict[str, object] | None:
         with self._lock:
+            self._expire_mail()
             job = self._jobs.get(job_id)
             if job is None:
                 return None
-            snapshot = {k: v for k, v in job.items() if k not in ("started", "finished")}
+            snapshot = {k: v for k, v in job.items() if k not in ("started", "finished", "_refs")}
             for key in ("tool_calls", "thinking"):
                 snapshot[key] = list(job[key])  # type: ignore[arg-type]
             snapshot["proposals"] = [dict(state) for state in job["proposals"]]  # type: ignore[union-attr]
@@ -201,19 +268,26 @@ class AnalystJobs:
             })
 
     def _run(self, job_id: str, question: str, model: str | None, think: bool | None,
-             conversation_id: str) -> None:
+             conversation_id: str, after_mail: bool = False) -> None:
         update: dict[str, object]
         try:
             with closing(connect(self._config.database_path)) as conn:
-                result = analyst.analyze(
-                    conn, self._config, question, model=model, think=think, conversation_id=conversation_id,
-                    on_tool_call=lambda call: self._record(job_id, call),
-                    on_thinking=lambda thought: self._record_thinking(job_id, thought),
-                    on_proposal=lambda proposal: self._record_proposal(job_id, proposal),
-                )
+                previous = [] if after_mail else conversations.recent_turns(conn, conversation_id, 1)
+                plan = weekly.resolve(question, previous[0] if previous else None, date.today())
+                if plan:
+                    result = weekly.answer(conn, self._config, question, conversation_id, plan,
+                                           on_tool_call=lambda call: self._record(job_id, call))
+                else:
+                    result = analyst.analyze(
+                        conn, self._config, question, model=model, think=think, conversation_id=conversation_id,
+                        on_tool_call=lambda call: self._record(job_id, call),
+                        on_thinking=lambda thought: self._record_thinking(job_id, thought),
+                        on_proposal=lambda proposal: self._record_proposal(job_id, proposal),
+                    )
             update = {
                 "status": "done",
                 "model": result.model,
+                "turn_id": result.turn_id,
                 "answer": result.answer,
                 "stop_reason": result.stop_reason,
                 "tool_mode": result.tool_mode,
@@ -247,6 +321,8 @@ class ReportRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.FORBIDDEN, {"error": "unexpected Host header"})
             elif route == "/":
                 self._serve_static("index.html")
+            elif route in ("/api/sensors", "/api/overview") or route.startswith("/api/sensors/"):
+                self._sensor_request(route, parse_qs(parsed.query, keep_blank_values=True))
             elif route == "/api/report":
                 self._serve_report(parse_qs(parsed.query))
             elif route == "/api/brief":
@@ -283,10 +359,18 @@ class ReportRequestHandler(BaseHTTPRequestHandler):
         try:
             if not self._host_allowed():
                 self._send_json(HTTPStatus.FORBIDDEN, {"error": "unexpected Host header"})
+            elif not self._origin_allowed(required=(
+                route == "/api/analyst/dictation" or route.startswith("/api/sensors/screenshots/")
+            )):
+                self._send_json(HTTPStatus.FORBIDDEN, {"error": "unexpected origin"})
+            elif route.startswith("/api/sensors/"):
+                self._sensor_request(route, {})
             elif route == "/api/memory":
                 self._memory("save")
             elif re.fullmatch(r"/api/memory/log/[^/]+/undo", route):
                 self._memory("undo", route.split("/")[4])
+            elif route == "/api/analyst/dictation":
+                self._dictate()
             elif route == "/api/analyst/ask":
                 self._start_analyst_job()
             elif route.startswith("/api/analyst/proposals/"):
@@ -305,6 +389,8 @@ class ReportRequestHandler(BaseHTTPRequestHandler):
         try:
             if not self._host_allowed():
                 self._send_json(HTTPStatus.FORBIDDEN, {"error": "unexpected Host header"})
+            elif not self._origin_allowed():
+                self._send_json(HTTPStatus.FORBIDDEN, {"error": "unexpected origin"})
             elif re.fullmatch(r"/api/memory/[^/]+", route):
                 self._memory("delete", route.rsplit("/", 1)[1])
             else:
@@ -323,10 +409,66 @@ class ReportRequestHandler(BaseHTTPRequestHandler):
         were really loaded from this address.
         """
         port = self.server.server_address[1]
-        host = (self.headers.get("Host") or "").strip().lower()
+        hosts = self.headers.get_all("Host", [])
+        if len(hosts) != 1:
+            return False
+        host = hosts[0].strip().lower()
         return host in {f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}"}
 
+    def _origin_allowed(self, *, required: bool = False) -> bool:
+        """Validate writes after _host_allowed has checked the loopback host and port."""
+        origins = self.headers.get_all("Origin", [])
+        sites = self.headers.get_all("Sec-Fetch-Site", [])
+        if len(origins) > 1 or sites not in ([], ["same-origin"]):
+            return False
+        if not origins:
+            # Existing non-browser clients of the JSON endpoints do not send Origin.
+            return not required and not sites
+        origin = origins[0].strip().lower()
+        expected = "http://" + self.headers["Host"].strip().lower()
+        if origin == expected:
+            return True
+        # Some browser configurations strip the port. Only accept the *same* loopback
+        # hostname when the browser itself attests to matching scheme, host AND port.
+        # An explicit different port, "null", and merely "same-site" all stay blocked.
+        return sites == ["same-origin"] and origin == expected.rsplit(":", 1)[0]
+
     # --- handlers ------------------------------------------------------
+    def _sensor_request(self, route: str, query: dict[str, list[str]]) -> None:
+        registry = self.server.sensors
+        try:
+            if self.command == "POST":
+                match = re.fullmatch(r"/api/sensors/([a-z0-9_]+)/([a-z_]+)", route)
+                if not match:
+                    raise LookupError
+                body = self._read_json_body()
+                if body is None:
+                    return
+                payload = registry.command(*match.groups(), body)
+                if match[1] == "mail" and match[2] in ("permission", "forget"):
+                    self.server.analyst_jobs.invalidate_mail()
+            elif route in ("/api/sensors", "/api/overview"):
+                payload = registry.catalog(overview=route == "/api/overview")
+            elif match := re.fullmatch(r"/api/sensors/([a-z0-9_]+)", route):
+                sensors.validate(not set(query) - {"days"} and len(query.get("days", ["7"])) == 1)
+                payload = registry.detail(match[1], query.get("days", ["7"])[0])
+            else:
+                raise LookupError
+        except sensors.Invalid as error:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
+        except sensors.Busy:
+            self._send_json(HTTPStatus.CONFLICT, {"error": "该感知器正在处理请求，请稍后重试。"})
+        except PermissionError:
+            self._send_json(HTTPStatus.FORBIDDEN, {"error": "请先检查感知器的看板权限。"})
+        except LookupError:
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": "未知的感知器或操作。"})
+        except ValueError as error:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
+        except Exception:
+            self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "无法访问本地数据，请检查数据目录或 Outlook 状态。"})
+        else:
+            self._send_json(HTTPStatus.OK, payload)
+
     def _serve_report(self, query: dict[str, list[str]]) -> None:
         raw_date = (query.get("date") or ["today"])[0]
         try:
@@ -373,7 +515,13 @@ class ReportRequestHandler(BaseHTTPRequestHandler):
         selected = (query.get("id") or [None])[0]
         try:
             with closing(connect(config.database_path)) as conn:
-                payload = conversations.page_history(conn, selected)
+                before = (query.get("before") or [None])[0]
+                active = self.server.analyst_jobs.active_page() if not before and not selected else None
+                if active:
+                    selected = active["conversation_id"]
+                payload = conversations.page_history(conn, selected, before=before)
+                if active:
+                    payload["active"] = active
         except ValueError as exc:
             self._send_json(HTTPStatus.NOT_FOUND, {"error": str(exc)})
             return
@@ -504,6 +652,38 @@ class ReportRequestHandler(BaseHTTPRequestHandler):
             return
         self._send_json(HTTPStatus.OK, change)
 
+    def _dictate(self) -> None:
+        """Accept small 16 kHz mono PCM chunks only from the live dashboard."""
+        action = self.headers.get("X-Dictation-Action", "")
+        token = self.headers.get("X-Dictation-Token", "")
+        if self.headers.get("Content-Type") != "application/octet-stream" or "Transfer-Encoding" in self.headers:
+            self._send_json(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"error": "expected PCM"})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", ""))
+        except ValueError:
+            length = -1
+        if not 0 <= length <= dictation.MAX_CHUNK:
+            self._send_json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "invalid chunk size"})
+            return
+        if (action not in {"start", "audio", "finish", "cancel"} or length % 2
+                or (action in {"start", "cancel"} and length) or (action == "audio" and not length)
+                or (action != "start" and not re.fullmatch("[0-9a-f]{32}", token))):
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid dictation request"})
+            return
+        data = self.rfile.read(length)
+        if len(data) != length:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "incomplete audio"})
+            return
+        try:
+            result = self.server.dictation.handle(action, token, data)
+        except dictation.DictationError as exc:
+            self._send_json(HTTPStatus.CONFLICT, {"error": str(exc)})
+        except Exception:
+            self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "本地语音识别不可用，请重新启动看板。"})
+        else:
+            self._send_json(HTTPStatus.OK, result)
+
     def _start_analyst_job(self) -> None:
         body = self._read_json_body()
         if body is None:
@@ -513,6 +693,10 @@ class ReportRequestHandler(BaseHTTPRequestHandler):
         model = body.get("model")
         think = body.get("think")
         conversation_id = body.get("conversation_id")
+        parent = body.get("mail_parent")
+        if parent is not None and (not isinstance(parent, str) or not re.fullmatch("[0-9a-f]{12}",parent)):
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid mail reference"})
+            return
         if conversation_id is not None and not (
             isinstance(conversation_id, str) and re.fullmatch(r"c_[0-9a-f]{12}", conversation_id)
         ):
@@ -543,7 +727,22 @@ class ReportRequestHandler(BaseHTTPRequestHandler):
         if think is not None and not isinstance(think, bool):
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": "think must be true, false or null"})
             return
-        if model is not None:
+        resume = body.get("resume", False)
+        if type(resume) is not bool:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid resume flag"})
+            return
+        local_plan = None
+        if model is not None and not mail_reader.wants_mail(question):
+            with closing(connect(self.server.config.database_path)) as db:
+                cid = conversation_id or (conversations.latest_page(db) if resume else None)
+                try:
+                    prior = (conversations.recent_turns(db, cid, 1)
+                             if cid and not self.server.analyst_jobs.after_mail(cid) else [])
+                except ValueError:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": "Conversation not found."})
+                    return
+                local_plan = weekly.resolve(question, prior[0] if prior else None, date.today())
+        if model is not None and not local_plan and not mail_reader.wants_mail(question):
             try:
                 installed = llm_service.installed_models(self.server.config)  # type: ignore[attr-defined]
             except llm_service.LlmUnavailable as exc:
@@ -554,8 +753,8 @@ class ReportRequestHandler(BaseHTTPRequestHandler):
                 return
         try:
             job = self.server.analyst_jobs.start(  # type: ignore[attr-defined]
-                question, model or None, think,
-                [{"question": t["question"], "answer": t["answer"]} for t in history], conversation_id,
+                question, None if local_plan else model or None, think,
+                [{"question": t["question"], "answer": t["answer"]} for t in history], conversation_id, parent, resume=resume,
             )
         except ValueError as exc:
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"{exc}. Start a new conversation."})
@@ -578,6 +777,8 @@ class ReportRequestHandler(BaseHTTPRequestHandler):
         content_type = CONTENT_TYPES.get(target.suffix, "application/octet-stream")
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", content_type)
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Length", str(len(body)))
         # The UI is regenerated per request; never let a browser cache it.
         self.send_header("Cache-Control", "no-store")

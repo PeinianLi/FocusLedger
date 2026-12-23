@@ -1,4 +1,9 @@
 .focusledger-dev/
+benchmarks/footprints-v1/
+profile-review*.json
+mail/metadata.sqlite3*
+*.eml
+*.mbox
 .venv/
 __pycache__/
 *.py[cod]
@@ -7,3 +12,27 @@ __pycache__/
 dist/
 build/
 *.egg-info/
+/benchmarks/private/
+**/screenshots/frames.sqlite3*
+**/screenshots/event-notes.sqlite3*
+**/private-replay/
+
+# Local IDE connections, user exports and machine-specific archive binding.
+.idea/dataSources*.xml
+.idea/dataSources/
+.env
+.env.*
+!.env.example
+*.sqlite3
+*.sqlite3-*
+*.sqlite
+*.sqlite-*
+**/screenshots/archive-target.json
+**/screenshots/volume-token.txt
+**/screenshots/*.mp4
+focusledger.log*
+/config.json
+/statement*.csv
+/bank/*.csv
+/private/
+.ruff_cache/

@@ -18,7 +18,7 @@ from focusledger.agent.runner import (
     request_stop,
     run_agent,
 )
-from focusledger.config import AppConfig, config_path, ensure_config, load_config, save_config
+from focusledger.config import AppConfig, config_path, ensure_config, save_config
 from focusledger.db.connection import connect
 from focusledger.db.migrations import apply_migrations
 from focusledger.logging_config import configure_logging
@@ -66,6 +66,7 @@ def build_parser() -> argparse.ArgumentParser:
     tray = subparsers.add_parser("tray", help="Run the Windows notification area app.")
     action = tray.add_mutually_exclusive_group()
     action.add_argument("--open", action="store_true", help="Open the dashboard without starting collection.")
+    action.add_argument("--test-notification", action="store_true", help="Send one test notification via the running Windows tray.")
     action.add_argument("--shortcut", action="store_true", help="Create the Windows desktop shortcut.")
     tray.add_argument("--data-dir", help=argparse.SUPPRESS)
     tray.set_defaults(func=cmd_tray)
@@ -272,6 +273,14 @@ def cmd_tray(args: argparse.Namespace) -> None:
         return
     cfg = ensure_initialized()
     configure_logging(cfg)
+    if args.test_notification:
+        from focusledger.windows import request_test_notification
+        try:
+            request_test_notification(cfg)
+        except RuntimeError as exc:
+            raise SystemExit(str(exc)) from exc
+        print("FocusLedger tray called the Windows notification API.")
+        return
     run_tray(cfg, open_dashboard=args.open)
 
 
@@ -670,10 +679,10 @@ def cmd_report(args: argparse.Namespace) -> None:
         return
 
     server = create_server(cfg, day, port=args.port)
-    url = server.url
+    url = server.url + ("#activity" if getattr(args, "target_date", None) else "")
     print("FocusLedger report server running.")
     print(f"  url: {url}")
-    print(f"  date: {day} (live — follows today as it is collected)")
+    print(f"  initial activity date: {day}")
     print("  press Ctrl+C to stop")
     if not args.no_open:
         webbrowser.open(url)

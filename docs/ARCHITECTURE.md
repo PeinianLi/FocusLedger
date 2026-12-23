@@ -13,6 +13,17 @@ python -m focusledger report
 
 ![FocusLedger from foreground activity to the SQLite ledger and its three interfaces](images/architecture.svg)
 
+## Optional sources in the workspace
+
+| Entry point | Read and storage path | Scope |
+|---|---|---|
+| Sensor controls | `services/sensors.py` registers status, summaries, grants and commands. | Overview applies the grants. `proactive.py` uses local summaries. Tray alerts require opt-in. |
+| Mail | `outlook_bridge.py` reads selected classic Outlook stores on demand. `mail_sensor.py` keeps timestamps, directions and deduplication keys per alias. | `mail_reader.py` reads titles and text on request. Mail answers stay out of saved dashboard conversations. Mail MCP runs separately. |
+| Windows screens | `screenshots.py` compares frames per display, compresses them and protects image bytes with DPAPI. `screen_events.py` stores confirmed notes separately. | The dashboard exposes controls and status. Local OCR runs on request in the viewer. Notes and external archives have independent retention. |
+| Bank CSV | `personal_timeline.py` validates transaction IDs and persists protected records only on explicit import. | Selected sources in the observations CLI only. No AI, MCP or dashboard access. |
+
+Paths start under `focusledger/`. Plan backup and deletion separately for side databases, images and notes.
+
 ## Windows sign-in and notification area
 
 ```mermaid
@@ -145,7 +156,7 @@ flowchart TD
 
 Run the `analyst` commands below with `python -m focusledger`, for example `python -m focusledger analyst memory show`.
 
-The report and CLI save questions and final answers in SQLite. After a report server restart, a fresh dashboard opens the latest answered page conversation, even when the default port changes. Choose **New conversation** for a fresh chat. In the CLI, use `analyst ask "..." --continue` or `--conversation ID`, and `analyst conversations list` to find an ID.
+The report and CLI save questions and final answers in SQLite. After a report server restart, a fresh dashboard opens the latest answered page conversation, even when the default port changes. The main thread loads earlier pages by timestamp and row ID. Common Chinese week questions go through `services/weekly.py`, which anchors follow-ups to the last local report and recalculates Monday through Sunday. `services/proactive.py` uses permitted local summaries and checks daily dismissals per sensor. In the CLI, use `analyst ask "..." --continue` or `--conversation ID`, and `analyst conversations list` to find an ID.
 
 The analyst automatically saves lasting agreements, preferences, goals and notes from your own messages and lists its edits below the answer. Open **Memory** in the dashboard or run `analyst memory path` to find `<data_dir>/memory/`. Edit the bullets in `agreements.md`, `preferences.md`, `goals.md` or `notes.md` directly. The next question uses your edits. Use `analyst memory show` to read entries, `analyst memory log` to see changes and `analyst memory undo LOG_ID` to undo an edit. Set `"memory_enabled": false` in the data directory's `config.json` and restart the report server to turn off memory reads and writes. Conversation history is managed separately. A message containing a credential marker such as “password” is excluded in full from automatic memory additions and updates, even if it also states an unrelated preference.
 
@@ -204,7 +215,7 @@ Memory, conversations, content search and writes remain private to FocusLedger. 
 
 ## Privacy and security
 
-- The collector samples window metadata and idle seconds. It takes no screenshots and records neither individual keys nor pointer coordinates. Window titles may still reveal document names or queries.
+- The collector samples window metadata and idle seconds. It records neither individual keys nor pointer coordinates. [Windows screen capture](SCREENSHOTS_ZH.md) requires separate opt-in and can include sensitive text. Window titles may still reveal document names or queries.
 - Recognized private browser titles become `[private browsing]`. On Windows and on macOS with PyObjC, the same window can stay masked across title changes. Detection is best effort.
 - The report uses loopback, validates the `Host` header and requires JSON for analyst questions and approvals. The UI renders model answers as text.
 - Review HTML exports, clipboard briefs and MCP permissions before sharing. A client can send disclosed data to another service.

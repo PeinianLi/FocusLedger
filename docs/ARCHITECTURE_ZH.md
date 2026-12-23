@@ -13,6 +13,17 @@ python -m focusledger report
 
 ![前台信号如何进入 SQLite 账本，随后由三个入口读取](images/architecture-zh.svg)
 
+## 可选数据源如何进入工作区
+
+| 入口 | 读取与存储 | 可见范围 |
+|---|---|---|
+| 感知器管理 | `services/sensors.py` 按来源注册状态、摘要、权限和操作。 | 概览按授权生成统计。`proactive.py` 使用本地统计生成提示，托盘提醒需单独开启。 |
+| 邮箱 | `outlook_bridge.py` 手动读取已绑定的经典 Outlook 存储区。`mail_sensor.py` 按别名记录方向、时间和去重标识。 | `mail_reader.py` 按需查标题和正文。网页查信结果不进主对话历史。独立邮件 MCP 另行启动。 |
+| Windows 截图 | `screenshots.py` 逐屏比较，压缩后以 DPAPI 保护图片。`screen_events.py` 单独保存确认过的笔记。 | 看板仅提供状态与控制。系统 OCR 由用户在回看器触发。外置归档与本机笔记有独立生命周期。 |
+| 银行 CSV | `personal_timeline.py` 先校验交易号，明确应用后写入本机加密记录。 | 仅限指定来源的 observations 命令。未接入 AI 问答、MCP 或网页。 |
+
+代码路径以 `focusledger/` 为起点。主账本以外的数据库、截图和笔记需要分别考虑备份与清理。
+
 ## Windows 登录与托盘
 
 ```mermaid
@@ -145,7 +156,7 @@ flowchart TD
 
 下文的 `analyst` 命令都以 `python -m focusledger` 开头，例如 `python -m focusledger analyst memory show`。
 
-报告页和命令行会把问题与最终答案保存在 SQLite 中。重启报告服务后，重新打开页面会接上最近一次已有回答的网页对话，即使默认分配的端口变了也能恢复。点击 **New conversation** 可另开对话。命令行用 `analyst ask "..." --continue` 接着最近的对话问，或用 `--conversation ID` 指定对话。`analyst conversations list` 可查看 ID。
+报告页和命令行会把问题与最终答案保存在 SQLite 中。重启报告服务后，重新打开页面会接上最近一次已有回答的网页对话，即使默认分配的端口变了也能恢复。网页通过时间戳与行号组合游标分页，默认接续同一条主对话。常见中文周回顾由 `services/weekly.py` 按本地周一至周日计算，追问从本机周报的日期标题恢复范围后重新计数。`services/proactive.py` 只使用已授权的本机统计生成提示，按感知器分别保存当天的收起状态。命令行用 `analyst ask "..." --continue` 接着最近的对话问，或用 `--conversation ID` 指定对话。`analyst conversations list` 可查看 ID。
 
 分析助手会从你自己说过的话中自动保存长期约定、偏好、目标和笔记，并在答案下方列出改动。打开网页的 **Memory** 面板，或运行 `analyst memory path` 找到 `<data_dir>/memory/`。可以直接编辑 `agreements.md`、`preferences.md`、`goals.md`、`notes.md` 中的列表项，下次提问时就会使用修改后的内容。`analyst memory show` 查看条目，`analyst memory log` 查看日志，`analyst memory undo LOG_ID` 撤销一笔改动。要关闭记忆读写，在数据目录的 `config.json` 中设置 `"memory_enabled": false`，然后重启报告服务。对话历史单独管理。当前消息中只要出现“密码”等敏感标记，自动整理就会跳过这条消息的所有新增和更新，即使里面还有一项无关的偏好。
 
@@ -204,7 +215,7 @@ python -m focusledger mcp log --limit 20 --json
 
 ## 隐私与安全
 
-- 采集器记录窗口元数据与空闲秒数，不采集截图、具体按键或鼠标坐标。即便如此，标题也可能含文件名或搜索内容。
+- 活动采集器记录窗口元数据与空闲秒数，不记录具体按键或鼠标坐标。[Windows 截图](SCREENSHOTS_ZH.md)是单独开启的可选感知器，图片可能含敏感文字。即便如此，标题也可能含文件名或搜索内容。
 - 已识别的隐私浏览标题替换为 `[private browsing]`。Windows 和安装了 PyObjC 的 macOS 能在同一窗口改标题后继续遮蔽。识别仍可能遗漏。
 - 看板只绑定本机回环地址，校验 `Host`，问答和审批请求使用 JSON。页面将模型回答作为文本渲染。
 - 分享前请检查 HTML 快照、剪贴板简报和 MCP 权限。外部客户端可将返回内容转发至其他服务。

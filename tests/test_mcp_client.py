@@ -13,7 +13,7 @@ from focusledger.cli import build_parser
 from focusledger.config import build_default_config
 from focusledger.db.connection import connect
 from focusledger.db.migrations import apply_migrations
-from focusledger.services import analyst, bench, mcp, mcp_client
+from focusledger.services import analyst, bench, mcp_client
 from focusledger.services import llm as llm_service
 
 

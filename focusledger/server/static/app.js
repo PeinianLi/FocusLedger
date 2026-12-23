@@ -215,6 +215,8 @@
       function flush() { if (cur && cur.end - cur.start >= SESSION_MIN) sessions.push(cur); cur = null; }
       attSegs.forEach(function (s) {
         var dur = s.end_min - s.start_min;
+        // Missing samples cannot supply continuity between two focus sessions.
+        if (cur && s.start_min - cur.end > SLACK_MIN) flush();
         if (s.weight >= 0.5) {
           if (!cur) cur = { start: s.start_min, end: s.end_min, eff: dur * 60 * s.weight, slack: 0 };
           else { cur.end = s.end_min; cur.eff += dur * 60 * s.weight; cur.slack = 0; }
@@ -1174,6 +1176,9 @@
   }
   function jsonResponse(response) {
     return response.json().then(function (payload) {
+      if (response.status === 403 && payload.error === "unexpected origin") {
+        throw new Error("看板拒绝了请求来源。请从新版看板的本机地址打开，旧托盘需重启后生效。");
+      }
       if (!response.ok) throw new Error(payload.error || "HTTP " + response.status);
       return payload;
     });
@@ -1363,12 +1368,47 @@
     </details>`;
   }
 
+  function MailAnswer(props) {
+    var job = props.job;
+    var rows = job.items || [];
+    return html`<section className="mail-answer">
+      ${rows.filter(function (item) { return item.schedule; }).map(function (item) {
+        return html`<details key=${item.id} open><summary>原文中的日期和事项 [${item.id}]</summary>
+          ${item.schedule.map(function (pair,i) {
+            return html`<div className="mail-date" key=${i}><b>${pair.date}</b><span>${pair.event}</span></div>`;
+          })}
+        </details>`;
+      })}
+      <div className="mail-summary"><${Markdown} text=${job.answer} /></div>
+      ${rows.some(function (r) { return r.references && r.references.length; }) ? html`<details>
+        <summary>核对原文中的编号和时限</summary>
+        ${rows.map(function (r) { return (r.references || []).map(function (line, i) {
+          return html`<p key=${r.id+"-"+i}><b>[${r.id}]</b> ${line}</p>`;
+        }); })}
+      </details>` : null}
+      ${job.mode === "cached" ? html`<a className="fl-link" href="#privacy">查看邮件权限 →</a>` : null}
+      ${job.excerpt ? html`<details><summary>原文片段 · 已过滤常见网址和邮箱地址</summary><p>${job.excerpt}</p></details>` : null}
+      ${job.scope ? html`<p className="mail-scope">${job.scope} 模型可能误读，请核对日期、审批结论和待办事项。</p>` : null}
+      ${rows.length ? html`<details open>
+        <summary>核对邮件来源 · ${rows.length} 封</summary>
+        <div className="mail-items">
+          ${rows.map(function (item) {
+            return html`<div className="mail-item" key=${item.id}>
+              <span>[${item.id}]</span><div><b>${item.subject}</b>
+              <small>${item.time.replace("T"," ")} · ${item.alias} · ${item.direction==="sent"?"发给":"来自"} ${item.person}${item.related?" · 相关旧通知":""}</small></div>
+              <button className="btn" disabled=${props.busy} onClick=${function () { props.read(job.id,item.id); }}>读这封</button>
+            </div>`;
+          })}
+        </div>
+      </details>` : null}
+    </section>`;
+  }
+
   function AnalystRun(props) {
     var job = props.job;
     var running = job.status === "running";
     var cState = useState(!!props.collapsed); var collapsed = cState[0], setCollapsed = cState[1];
-    // Fold an answer away once a newer one arrives; the user can reopen it.
-    useEffect(function () { if (props.collapsed) setCollapsed(true); }, [props.collapsed]);
+    // Preserve manually expanded turns when older pages are prepended.
     var shown = running || !collapsed;
     return html`<article className=${"run" + (running ? " running" : "") + (shown ? "" : " collapsed")}>
       <button type="button" className="run-q" aria-expanded=${shown}
@@ -1376,14 +1416,15 @@
       ${shown ? html`<div>
       <${Thinking} thinking=${job.thinking} running=${running} />
       ${(job.tool_calls || []).length ? html`<div className="run-tools">
-        <div className="hint">DATA THE MODEL LOOKED AT · click to see exactly what it got</div>
+        <div className="hint">${job.tool_mode === "local" ? "本机计算依据 · 展开查看" : "查询依据 · 展开查看"}</div>
         ${job.tool_calls.map(function (c, i) { return html`<${ToolCallRow} key=${i} call=${c} />`; })}
       </div>` : null}
       ${running ? html`<div className="run-wait"><span className="spinner"></span>
         ${job.model} is ${(job.tool_calls || []).length ? "working through the data" : "reading the question"} · ${Math.round(job.elapsed_seconds || 0)}s</div>` : null}
       ${job.status === "error" ? html`<div className="error-banner">${job.error}</div>` : null}
       ${job.status === "done" ? html`<div>
-        <${Markdown} text=${job.answer || "(no answer)"} onDate=${props.onDate} dates=${props.dates} />
+        ${job.mail ? html`<${MailAnswer} job=${job} read=${props.onReadMail} busy=${props.busy}/>`
+          : html`<${Markdown} text=${job.answer || "(no answer)"} onDate=${props.onDate} dates=${props.dates} />`}
         ${(job.ungrounded_numbers || []).length ? html`<div className="warn-note">
           These numbers appear in no tool result, so the model may have computed or invented them:
           ${" " + job.ungrounded_numbers.join(", ")}</div>` : null}
@@ -1398,7 +1439,7 @@
         ${(job.memory_notices || []).map(function (notice, i) { return html`<div key=${i} className="warn-note">${notice}</div>`; })}
         ${job.restored ? html`<div className="run-meta">${job.model} · ${new Date(job.created_at).toLocaleString()}</div>`
           : html`<div className="run-meta">
-          ${job.model} · ${job.tool_mode} tool calls · ${(job.tool_calls || []).length} lookups · ${Math.round(job.elapsed_seconds || 0)}s
+          ${job.mail ? "只读邮件查询" : job.tool_mode === "local" ? "本机周报 · 未调用模型" : job.model + " · " + job.tool_mode + " tool calls · " + (job.tool_calls || []).length + " lookups"} · ${Math.round(job.elapsed_seconds || 0)}s
           ${(job.corrections || []).map(function (c, i) {
             return html`<span key=${i} className="pill warn" title=${c}>sent back once</span>`;
           })}
@@ -1435,41 +1476,44 @@
         })
         .catch(function (err) { setError(String(err.message || err)); });
     }
-    var convKey = "fl.analyst.conversation";
-    var storedConversation = useMemo(function () {
-      try { return window.sessionStorage.getItem(convKey); } catch (e) { return null; }
-    }, []);
-    var convState = useState(storedConversation || null);
-    var readyState = useState(storedConversation === ""); var conversationReady = readyState[0], setReady = readyState[1];
-    var conversationId = convState[0], setConversationId = convState[1];
-    var submitState = useState(false); var submitting = submitState[0], setSubmitting = submitState[1];
-    function selectConversation(id) {
-      setConversationId(id);
-      try {
-        // An empty selection preserves an explicitly started new conversation on reload.
-        window.sessionStorage.setItem(convKey, id || "");
-      } catch (e) {}  // Page state still works when browser storage is disabled.
+    var [conversationId, setConversationId] = useState(null);
+    var [conversationReady, setReady] = useState(false);
+    var [submitting, setSubmitting] = useState(false);
+    var [before, setBefore] = useState(null);
+    var [paging, setPaging] = useState(false);
+    var threadRef = useRef(null), scrollAnchor = useRef(null);
+    function restored(payload) {
+      return payload.turns.slice().reverse().map(function (turn) {
+        return Object.assign({}, turn, {status:"done", restored:true});
+      });
+    }
+    function loadEarlier() {
+      if (paging || !before || !conversationId) return;
+      setPaging(true);
+      fetch("/api/analyst/conversation?id=" + encodeURIComponent(conversationId)
+        + "&before=" + encodeURIComponent(before), {cache:"no-store"})
+        .then(jsonResponse).then(function (payload) {
+          var el = threadRef.current;
+          if (el) scrollAnchor.current = el.scrollHeight - el.scrollTop;
+          setHistory(function (runs) { return runs.concat(restored(payload)); });
+          setBefore(payload.before || null);
+        }).catch(function () { setError("无法读取更早的对话，请刷新后重试。"); })
+          .finally(function () { setPaging(false); });
     }
     var errState = useState(null); var error = errState[0], setError = errState[1];
 
     useEffect(function () {
-      if (storedConversation === "") return;
       var alive = true;
-      // The report normally restarts at a new port. Recover from the ledger
-      // when this tab has no selection for that origin.
-      var url = "/api/analyst/conversation" + (storedConversation ? "?id=" + encodeURIComponent(storedConversation) : "");
-      fetch(url, { cache: "no-store" }).then(function (response) {
-        if (response.status === 404) return { conversation_id: null, turns: [] };
-        return jsonResponse(response);
-      }).then(function (payload) {
+      fetch("/api/analyst/conversation", {cache:"no-store"}).then(jsonResponse).then(function (payload) {
         if (!alive) return;
-        selectConversation(payload.conversation_id);
-        setHistory(payload.turns.slice().reverse().map(function (turn) {
-          return Object.assign({}, turn, { status: "done", restored: true });
-        }));
+        setConversationId(payload.conversation_id);
+        setHistory(restored(payload));
+        setBefore(payload.before || null);
+        if (payload.active) setJob(payload.active);
+        setReady(true);
       }).catch(function (err) {
-        if (alive) setError("Could not restore the conversation: " + String(err.message || err));
-      }).finally(function () { if (alive) setReady(true); });
+        if (alive) setError("主对话暂时无法恢复，请刷新重试。" + String(err.message || err));
+      });
       return function () { alive = false; };
     }, []);
 
@@ -1484,6 +1528,19 @@
         .catch(function (e) { setModels({ available: false, models: [], detail: String(e.message || e) }); });
     }, []);
 
+    // Long threads must not retain transient mail excerpts indefinitely.
+    useEffect(function () {
+      var expires = history.filter(function (r) { return r.mail && r.expiresAt; })
+        .map(function (r) { return r.expiresAt; });
+      if (!expires.length) return;
+      var timer = setTimeout(function () {
+        setHistory(function (runs) {
+          return runs.filter(function (r) { return !r.mail || r.expiresAt > Date.now(); });
+        });
+      }, Math.max(0, Math.min.apply(null, expires) - Date.now()));
+      return function () { clearTimeout(timer); };
+    }, [history]);
+
     // Poll the running job; each snapshot re-arms the timer until it settles.
     useEffect(function () {
       if (!job || job.status !== "running") return;
@@ -1495,20 +1552,37 @@
             if (!alive) return;
             if (snap.status === "running") { setJob(snap); return; }
             setJob(null);
+            if (snap.mail) snap.expiresAt = Date.now() + 600000;
             if ((snap.memory_changes || []).length) refreshMemory();
-            setHistory(function (h) { return [snap].concat(h).slice(0, 10); });
+            setHistory(function (h) {
+              // The final turn may have committed just as a tab was refreshed.
+              if (snap.turn_id && h.some(function (r) { return r.id === snap.turn_id; })) return h;
+              return [snap].concat(h);
+            });
           })
           .catch(function (e) { if (alive) { setError(String(e.message || e)); setJob(null); } });
       }, 900);
       return function () { alive = false; clearTimeout(timer); };
     }, [job]);
 
-    var foldState = useState(function () { return location.hash !== "#analyst" && readFlag("fl.analyst.folded"); });
+    var foldState = useState(function () { return location.hash !== "#analyst" && !readFlag("fl.analyst.expanded"); });
     useEffect(function () {
-      if (location.hash === "#analyst") document.getElementById("analyst")?.scrollIntoView();
+      if (location.hash === "#analyst") window.scrollTo(0, 0);
     }, []);
     var folded = foldState[0], setFolded = foldState[1];
-    function toggleFold() { setFolded(!folded); writeFlag("fl.analyst.folded", !folded); }
+    useLayoutEffect(function () {
+      var el = threadRef.current;
+      if (!el) return;
+      if (scrollAnchor.current != null) {
+        el.scrollTop = el.scrollHeight - scrollAnchor.current;
+        scrollAnchor.current = null;
+      } else {
+        // Start at the newest answer. A long weekly table should open at its first line.
+        var latest = el.lastElementChild;
+        if (latest) el.scrollTop = Math.min(el.scrollHeight - el.clientHeight, latest.offsetTop);
+      }
+    }, [folded, history.length, !!job]);
+    function toggleFold() { cancelVoice(); setFolded(!folded); writeFlag("fl.analyst.expanded", folded); }
 
     // A decided proposal replaces its copy in whichever run holds it.
     function patchProposals(match, fields) {
@@ -1529,34 +1603,151 @@
       if (props.onChanged) props.onChanged();
     }
 
-    var busy = !!job || submitting;
-    function ask(text) {
+    var inputRef = useRef(null), composing = useRef(false), voice = useRef(null);
+    var phaseState = useState(""), phase = phaseState[0], setPhase = phaseState[1];
+    var noticeState = useState(""), voiceNotice = noticeState[0], setVoiceNotice = noticeState[1];
+    var listening = !!phase, working = !!job || submitting, busy = working || listening;
+    useEffect(function () {
+      if (!props.draft || !conversationReady || busy) return;
+      if (!question.trim()) {
+        setQuestion(props.draft);
+        setFolded(false);
+        requestAnimationFrame(function () { if (inputRef.current) inputRef.current.focus(); });
+      } else {
+        setError("输入框还有草稿。保留原文，清空后可重新点击提示。");
+      }
+      props.onDraft("");
+    }, [props.draft, conversationReady, busy]);
+    var canFinish = phase === "listening" || phase === "loading";
+    var micLabel = !listening ? "开始语音输入" : canFinish ? "停止语音输入" : "取消语音输入";
+    var voiceLabels = {
+      preparing: "正在准备麦克风…", permission: "请允许浏览器使用麦克风",
+      loading: "正在听写 · 首次加载本地模型…", listening: "正在听写 · 中英文 · 最长 2 分钟",
+      finishing: "正在整理最后几个字…"
+    };
+
+    function cancelVoice() {
+      var current = voice.current;
+      if (current) {
+        current.cancel = true;
+        current.engine.close("");
+      }
+    }
+
+    useEffect(function () {
+      function hidden() { if (document.hidden) cancelVoice(); }
+      document.addEventListener("visibilitychange", hidden);
+      window.addEventListener("pagehide", cancelVoice);
+      return function () {
+        document.removeEventListener("visibilitychange", hidden);
+        window.removeEventListener("pagehide", cancelVoice);
+        var current = voice.current;
+        voice.current = null;
+        if (current) current.engine.close("");
+      };
+    }, []);
+
+    function toggleVoice() {
+      if (voice.current) { voice.current.engine.stop(); return; }
+      if (busy || !conversationReady || !inputRef.current) return;
+      if (!window.FocusLedgerDictation) { setVoiceNotice("请重新加载本机看板。"); return; }
+      var field = inputRef.current;
+      var start = field.selectionStart, end = field.selectionEnd;
+      var room = field.maxLength - question.length + end - start;
+      if (room <= 0) { setVoiceNotice("输入已满，请先删减文字。"); return; }
+
+      var current = { draft: question, caret: end, cancel: false, submit: false, full: false };
+      setVoiceNotice("");
+      voice.current = current;
+      field.focus();
+      current.engine = new window.FocusLedgerDictation(setPhase, function (text) {
+        // Streaming results replace only the selected range. Never append a partial twice.
+        var insert = text.slice(0, room).replace(/[\uD800-\uDBFF]$/, "");
+        current.full = text.length > room;
+        current.draft = question.slice(0, start) + insert + question.slice(end);
+        current.caret = start + insert.length;
+        setQuestion(current.draft);
+        if (current.full) current.engine.stop();
+      }, function (message) {
+        if (voice.current !== current) return;
+        voice.current = null;
+        setPhase("");
+        if (current.cancel) {
+          setQuestion(question);
+          current.caret = end;
+          setVoiceNotice("已取消听写");
+        } else {
+          setVoiceNotice(current.full ? "已达到 1000 字上限，请检查内容。" : message);
+          if (current.submit && !message && !current.full) { ask(current.draft); return; }
+        }
+        requestAnimationFrame(function () {
+          if (inputRef.current === field && !document.hidden && !voice.current) {
+            field.focus();
+            field.setSelectionRange(current.cancel ? start : current.caret, current.caret);
+          }
+        });
+      });
+      current.engine.start();
+    }
+
+    function submitDraft() {
+      if (voice.current) {
+        if (canFinish) {
+          voice.current.submit = true;
+          voice.current.engine.stop();
+        }
+      } else if (!composing.current) {
+        ask();
+      }
+    }
+
+    function inputKeyDown(ev) {
+      if (ev.nativeEvent.isComposing || composing.current || ev.keyCode === 229) return;
+      if (ev.key === "Escape" && voice.current) {
+        ev.preventDefault();
+        cancelVoice();
+        return;
+      }
+      if (ev.key !== "Enter" || ev.shiftKey) return;
+      ev.preventDefault();
+      if (!ev.repeat) submitDraft();
+    }
+
+    function ask(text, source) {
       var q = String(text == null ? question : text).trim();
       if (!q || busy || !conversationReady) return;
       setError(null);
       setSubmitting(true);
-      postJson("/api/analyst/ask", { question: q, model: model || null, conversation_id: conversationId })
+      var lastList = history.find(function (h) { return h.mail && h.items && h.items.length && !h.excerpt; });
+      if (!source && lastList && /第\s*[0-9]+\s*封/.test(q)) source = lastList.id;
+      postJson("/api/analyst/ask", { question: q, model: model || null, resume: true, conversation_id: conversationId, mail_parent: source || null })
         .then(function (snapshot) {
-          selectConversation(snapshot.conversation_id);
-          setJob(snapshot);
+          setConversationId(snapshot.conversation_id);
+          if (snapshot.status === "running") {
+            setJob(snapshot);
+          } else {
+            if (snapshot.mail) snapshot.expiresAt = Date.now() + 600000;
+            setHistory(function (runs) { return [snapshot].concat(runs); });
+          }
           setQuestion("");
         })
         .catch(function (e) { setError(String(e.message || e)); })
         .finally(function () { setSubmitting(false); });
     }
 
+    function readMail(source, number) {
+      ask("请读第" + number + "封邮件，概括正文、需要我做的事和明确提到的日期。", source);
+    }
     var unavailable = models && !models.available;
     return html`<section id="analyst" className=${"panel analyst" + (folded ? " folded" : "")}>
       <header>
         <h2>
           <button type="button" className="fold-btn" aria-expanded=${!folded} onClick=${toggleFold}
             title=${folded ? "Show the analyst" : "Hide the analyst"}>${folded ? "+" : "-"}</button>
-          Ask the Analyst <span>// local model · checked numbers · activity changes need your approval</span>
+          主对话 <span>本机续聊 · 修改记录需确认</span>
         </h2>
         ${!folded && models && models.models && models.models.length ? html`<div className="controls">
-          ${conversationId && conversationReady && !busy ? html`<button type="button" className="btn" title="Start a new conversation"
-            onClick=${function () { selectConversation(null); setHistory([]); setError(null); }}>New conversation</button>` : null}
-          <span className="hint">MODEL</span>
+          <span className="hint">模型</span>
           <select className="date-select" value=${model} disabled=${busy} aria-label="Model"
             onChange=${function (ev) { setModel(ev.target.value); }}>
             ${models.models.map(function (m) { return html`<option key=${m} value=${m}>${m}${m === models.default ? " · default" : ""}</option>`; })}
@@ -1566,17 +1757,62 @@
       </header>
       ${folded ? null : html`<div>
       ${unavailable ? html`<div className="warn-note">
-        The local model is not reachable${models.detail ? " (" + models.detail + ")" : ""}.
-        Start Ollama and pull a model, e.g. ollama pull ${models.default || "qwen3.5:9b"}.</div>` : null}
-      <form className="ask-row" onSubmit=${function (ev) { ev.preventDefault(); ask(); }}>
-        <textarea rows="2" value=${question} disabled=${busy || unavailable || !conversationReady} maxLength="1000"
-          placeholder=${conversationId
-            ? "Follow up; the model sees your last answers, e.g. 把那天的 unknown 标成睡觉  (Ctrl+Enter to send)"
-            : "Ask about your tracked time, e.g. 上周我的时间主要花在哪里？  (Ctrl+Enter to send)"}
-          onChange=${function (ev) { setQuestion(ev.target.value); }}
-          onKeyDown=${function (ev) { if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); ask(); } }}></textarea>
-        <button type="submit" className="btn on" disabled=${busy || unavailable || !conversationReady || !question.trim()}>${busy ? "Working…" : "Ask"}</button>
+        本地模型暂不可用。上周回顾和游戏、娱乐时长仍可直接查询。</div>` : null}
+      <div className="fl-thread" ref=${threadRef} aria-label="主对话记录" tabIndex="0">
+        ${before && html`<button type="button" className="chip fl-earlier" disabled=${paging || busy}
+          onClick=${loadEarlier}>${paging?"读取中…":"查看更早的对话"}</button>`}
+        ${!conversationReady && !error ? html`<p className="hint">正在接续本机对话…</p>` : null}
+        ${history.slice().reverse().map(function (h, i) {
+          return html`<${AnalystRun} key=${h.id} job=${h} collapsed=${i < history.length - 3}
+            onReadMail=${readMail} busy=${busy} onDate=${props.onDate} dates=${props.dates}
+            onProposal=${updateProposal} onUndoMemory=${undoMemory} onChanged=${props.onChanged} />`;
+        })}
+        ${job ? html`<${AnalystRun} job=${job} onDate=${props.onDate} dates=${props.dates}
+          onProposal=${updateProposal} onUndoMemory=${undoMemory} onChanged=${props.onChanged} />` : null}
+      </div>
+      <div className="mail-shortcuts">
+        <button type="button" className="chip" disabled=${busy||!conversationReady} onClick=${function () {ask("上周我都干了些啥？");}}>回顾上周</button>
+        <button type="button" className="chip" disabled=${busy||!conversationReady} onClick=${function () {ask("上周我每天用在娱乐上多久，都玩了哪些游戏？");}}>娱乐和游戏</button>
+        <button type="button" className="chip" disabled=${busy||!conversationReady} onClick=${function () {ask("昨天有什么邮件吗？");}}>昨天有什么邮件？</button>
+        <button type="button" className="chip" disabled=${busy||!conversationReady} onClick=${function () {ask("总结今天的邮件，有哪些待办？");}}>今天的邮件待办</button>
+        <a href="#privacy">邮件权限</a>
+        <span>查信仅限已绑定邮箱。查列表读取标题，摘要和追问按需读取正文片段。邮件问答不存入对话。</span>
+      </div>
+      <form className=${"ask-row analyst-compose" + (listening ? " listening" : "")}
+        onSubmit=${function (ev) { ev.preventDefault(); submitDraft(); }}>
+        <textarea rows="2" ref=${inputRef} value=${question} disabled=${working || !conversationReady}
+          aria-label="向 AI 分析提问" aria-describedby="analyst-input-hint" readOnly=${listening} maxLength="1000"
+          placeholder=${listening ? "语音会显示在这里…" : conversationId
+            ? "继续提问，或输入「读第 2 封邮件」" : "输入问题，或点击麦克风说话…"}
+          onChange=${function (ev) { setQuestion(ev.target.value); setVoiceNotice(""); }}
+          onCompositionStart=${function () { composing.current = true; }}
+          onCompositionEnd=${function () { composing.current = false; }}
+          onKeyDown=${inputKeyDown}></textarea>
+        <div className="compose-controls">
+          <button type="button" className="compose-mic" aria-pressed=${listening}
+            title=${micLabel} aria-label=${micLabel} disabled=${working || !conversationReady || phase === "finishing"}
+            onClick=${toggleVoice}>
+            ${listening ? html`<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <rect x="5" y="5" width="14" height="14" rx="3"/></svg>`
+              : html`<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <rect x="8.5" y="2" width="7" height="13" rx="3.5"/>
+                <path d="M5 10v1.5a7 7 0 0 0 14 0V10M12 18.5V22"/></svg>`}
+          </button>
+          <button type="submit" className="compose-send" aria-label="发送问题" title="发送问题 (Enter)"
+            disabled=${working || !conversationReady || (listening ? !canFinish : !question.trim())}>
+            ${working ? html`<span className="spinner"></span>`
+              : html`<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 20V4M5 11l7-7 7 7"/></svg>`}
+          </button>
+        </div>
       </form>
+      <div className="compose-hint" id="analyst-input-hint">
+        <span role="status" aria-live="polite" className=${listening ? "voice-active" : voiceNotice ? "voice-note" : ""}>
+          ${voiceLabels[phase] || voiceNotice || "本机语音识别 · 不保存录音"}</span>
+        <span>${listening ? "点停止可编辑 · Esc 取消" : "Enter 发送 · Shift + Enter 换行"}</span>
+      </div>
       ${conversationReady && !busy && !conversationId ? html`<div className="suggest">
         ${SUGGESTED_QUESTIONS.map(function (q) {
           return html`<button key=${q} type="button" className="chip" disabled=${unavailable}
@@ -1584,12 +1820,6 @@
         })}
       </div>` : null}
       ${error ? html`<div className="error-banner">${error}</div>` : null}
-      ${job ? html`<${AnalystRun} job=${job} onDate=${props.onDate} dates=${props.dates}
-        onProposal=${updateProposal} onUndoMemory=${undoMemory} onChanged=${props.onChanged} />` : null}
-      ${history.map(function (h, i) {
-        return html`<${AnalystRun} key=${h.id} job=${h} collapsed=${i > 0 || !!job}
-          onDate=${props.onDate} dates=${props.dates} onProposal=${updateProposal} onUndoMemory=${undoMemory} onChanged=${props.onChanged} />`;
-      })}
       <${MemoryPanel} version=${memoryVersion} onChanged=${refreshMemory} />
       <${ChangeLog} refreshKey=${props.refreshKey} onUndone=${changeUndone} />
       </div>`}
@@ -1634,17 +1864,22 @@
     </section>`;
   }
 
-  function App() {
+  function App(props) {
     var isStatic = useMemo(function () { return !!readInlineData(); }, []);
     var days = useDays(isStatic);
     // Bumped when an approved change rewrites how the data reads.
     var refreshState = useState(0); var refreshKey = refreshState[0], setRefreshKey = refreshState[1];
     var onDataChanged = useCallback(function () { setRefreshKey(function (k) { return k + 1; }); }, []);
-    var storage = useStorage(isStatic, refreshKey);
+    var storage = useStorage(isStatic || props.analyst, refreshKey);
     var storageOpen = useState(false); var showStorage = storageOpen[0], setShowStorage = storageOpen[1];
     var dateState = useState(null); var date = dateState[0], setDate = dateState[1];
-    useEffect(function () { if (days && !date) setDate(days.initial); }, [days, date]);
-    var rep = useReport(date, days && days.today, refreshKey);
+    useEffect(function () {
+      if (days && !date) {
+        var requested = location.hash.slice("#activity/".length);
+        setDate(days.dates.includes(requested) ? requested : days.initial);
+      }
+    }, [days, date]);
+    var rep = useReport(props.analyst ? null : date, days && days.today, refreshKey);
     var data = rep.data;
     var d = useDerived(data);
     var viewState = useState(null); var view = viewState[0], setView = viewState[1];
@@ -1672,6 +1907,7 @@
     }, [domain && domain.start, domain && domain.end, dataDate]);
 
     var openDate = useCallback(function (day) {
+      if (location.hash === "#analyst") { location.hash = "activity/" + day; return; }
       setDate(day);
       window.scrollTo({ top: 0, behavior: "smooth" });
     }, []);
@@ -1708,6 +1944,10 @@
       return function () { window.removeEventListener("keydown", onKey); };
     }, [view, domain, setViewTracked]);
 
+    if (props.analyst && !isStatic) {
+      return html`<div className="console"><${AnalystPanel} draft=${props.draft} onDraft=${props.onDraft} onDate=${openDate} dates=${(days && days.dates) || []}
+        refreshKey=${refreshKey} onChanged=${onDataChanged} /></div>`;
+    }
     if (!data) {
       return html`<div className="console"><div className="empty">${rep.error ? "CONNECTION LOST — " + rep.error : "LOADING…"}</div></div>`;
     }
@@ -1782,5 +2022,10 @@
     </div>`;
   }
 
-  ReactDOM.createRoot(document.getElementById("root")).render(html`<${App} />`);
+  var root = ReactDOM.createRoot(document.getElementById("root"));
+  if (window.FocusLedgerWorkspace && !document.getElementById("focusledger-data")) {
+    root.render(React.createElement(window.FocusLedgerWorkspace, {Activity:App, postJson:postJson}));
+  } else {
+    root.render(html`<${App} />`);
+  }
 })();
