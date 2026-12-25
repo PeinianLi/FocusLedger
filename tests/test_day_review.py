@@ -147,7 +147,10 @@ class ReviewTests(unittest.TestCase):
         call = {"message": {"tool_calls": [{"function": {"name": "day_summary", "arguments": {"date": str(DAY)}}}]}}
         wrong = {"message": {"content": "你坐在电脑前约0.7小时"}}
         table = {"message": {"content": "|项目|小时|\n|---|---|\n|专注|0.7|"}}
-        with patch.object(llm, "chat", side_effect=[call, wrong, table, table]):
+        with (
+            patch.object(llm, "model_capabilities", return_value=("tools",)),
+            patch.object(llm, "chat", side_effect=[call, wrong, table, table]),
+        ):
             reply = analyst.analyze(self.db, self.cfg, "用自然语言描述，不要表格", tool_mode="native")
         self.assertNotIn("|", reply.answer)
         self.assertIn("记录覆盖", reply.answer)

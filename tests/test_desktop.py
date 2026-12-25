@@ -206,7 +206,8 @@ class DesktopTests(unittest.TestCase):
             self.assertTrue(Path(shortcut.TargetPath).is_file())
             self.assertTrue(shortcut.TargetPath.endswith("pythonw.exe"))
             self.assertIn("-m focusledger tray", shortcut.Arguments)
-            self.assertIn(f'"{tmp}"', shortcut.Arguments)
+            # A Windows TEMP path may use an 8.3 alias. The launcher resolves it.
+            self.assertIn(f'--data-dir "{Path(tmp).resolve()}"', shortcut.Arguments)
             self.assertTrue(shortcut.Arguments.endswith("--open"))
             from PIL import Image
 
