@@ -77,9 +77,12 @@ class ToolTests(AnalystFixture):
         self.assertEqual(day["top_apps"][0]["app"], "Code.exe")
         self.assertEqual(day["top_apps"][0]["category"], "productive_core")
         self.assertEqual(day["first_activity"], "09:00")
-        self.assertEqual(day["focus_blocks"], [
-            {"start": "09:00", "end": "09:39", "minutes": 40, "main_app": "Code.exe"}
-        ])
+        block, = day["focus_blocks"]
+        self.assertEqual({k: block[k] for k in ("start", "end", "minutes", "main_app")},
+                         {"start": "09:00", "end": "09:39", "minutes": 40, "main_app": "Code.exe"})
+        self.assertEqual([p["app"] for p in block["app_minutes"]], ["Code.exe", "chrome.exe"])
+        self.assertAlmostEqual(block["app_minutes"][0]["minutes"], 30, delta=.25)
+        self.assertAlmostEqual(block["app_minutes"][1]["minutes"], 10, delta=.25)
 
     def test_range_and_comparison_return_computed_changes(self) -> None:
         summary = self.tool("range_summary", start="2026-07-20", end="2026-07-22")
@@ -346,6 +349,56 @@ class ChangeTests(AnalystFixture):
         self.assertEqual(changes.list_changes(self.conn)[0]["id"], change["id"])
         changes.undo(self.conn, self.config, str(change["id"]))
         self.assertEqual(self.correction(), "admin")
+
+    def propose_code(self, category: str) -> changes.Proposal:
+        ledger = analyst.Ledger(self.conn, self.config)
+        analyst.run_tool(ledger, "correct_category", {
+            "scope": "process", "pattern": "Code.exe", "category": category,
+        })
+        return ledger.proposals[0]
+
+    def test_approval_checks_the_correction_shown_in_the_preview(self) -> None:
+        stale = self.propose_code("admin")
+        changes.apply(self.conn, self.config, self.propose_code("productive_core"))
+        with self.assertRaises(changes.ChangeError):
+            changes.apply(self.conn, self.config, stale)
+        self.assertEqual(self.correction(), "productive_core")
+        self.assertEqual(len(changes.list_changes(self.conn)), 1)
+        self.assertFalse(self.conn.in_transaction)
+
+    def test_undo_blocks_older_change_but_allows_reverse_order(self) -> None:
+        first = changes.apply(self.conn, self.config, self.propose_code("admin"))
+        second = changes.apply(self.conn, self.config, self.propose_code("productive_core"))
+        with self.assertRaises(changes.ChangeError):
+            changes.undo(self.conn, self.config, str(first["id"]))
+        self.assertEqual(self.correction(), "productive_core")
+        self.assertIsNone(changes.get_change(self.conn, str(first["id"]))["undone_at"])
+        changes.undo(self.conn, self.config, str(second["id"]))
+        self.assertEqual(self.correction(), "admin")
+        changes.undo(self.conn, self.config, str(first["id"]))
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM manual_corrections").fetchone()[0], 0)
+        with self.assertRaises(changes.ChangeError):
+            changes.undo(self.conn, self.config, str(first["id"]))
+        self.assertFalse(self.conn.in_transaction)
+
+    def test_undo_preserves_a_later_manual_write_even_for_the_same_category(self) -> None:
+        first = changes.apply(self.conn, self.config, self.propose_code("admin"))
+        add_correction(self.conn, "dev", "process", "code.exe", "admin")
+        with self.assertRaises(changes.ChangeError):
+            changes.undo(self.conn, self.config, str(first["id"]))
+        self.assertEqual(self.correction(), "admin")
+
+    def test_legacy_undo_without_revision_still_restores_unchanged_rule(self) -> None:
+        first = changes.apply(self.conn, self.config, self.propose_code("admin"))
+        with self.conn:
+            self.conn.execute("UPDATE change_log SET undo = ? WHERE id = ?", (
+                '{"restore_correction":{"scope":"process","pattern":"code.exe","category":null}}',
+                first["id"],
+            ))
+        add_correction(self.conn, "dev", "process", "other.exe", "admin")
+        changes.undo(self.conn, self.config, str(first["id"]))
+        self.assertEqual([r[0] for r in self.conn.execute("SELECT pattern FROM manual_corrections")],
+                         ["other.exe"])
 
     def correction(self) -> str:
         return self.conn.execute(

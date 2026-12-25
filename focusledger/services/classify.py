@@ -256,11 +256,17 @@ def _match_site(site: str | None, title: str | None) -> str | None:
 # stored overrides
 # --------------------------------------------------------------------------
 def add_correction(conn: Connection, device_id: str, scope: str, pattern: str, category: str) -> None:
+    write_correction(conn, device_id, scope, pattern, category, datetime.now().astimezone().isoformat())
+    conn.commit()
+
+
+def write_correction(conn: Connection, device_id: str, scope: str, pattern: str,
+                     category: str, created_at: str) -> None:
+    """Upsert a rule in the caller's transaction, without committing its other work."""
     if scope not in SCOPES:
         raise ValueError(f"unsupported scope: {scope}")
     if category not in CATEGORIES:
         raise ValueError(f"unknown category: {category}")
-    now = datetime.now().astimezone().isoformat()
     conn.execute(
         """
         INSERT INTO manual_corrections(id, device_id, scope, pattern, category, created_at)
@@ -268,9 +274,8 @@ def add_correction(conn: Connection, device_id: str, scope: str, pattern: str, c
         ON CONFLICT(scope, pattern) DO UPDATE SET
             category = excluded.category, created_at = excluded.created_at
         """,
-        (uuid.uuid4().hex, device_id, scope, pattern.strip().lower(), category, now),
+        (uuid.uuid4().hex, device_id, scope, pattern.strip().lower(), category, created_at),
     )
-    conn.commit()
 
 
 def list_corrections(conn: Connection) -> list[dict[str, object]]:

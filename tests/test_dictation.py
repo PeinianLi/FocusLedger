@@ -167,7 +167,7 @@ class DictationTests(unittest.TestCase):
         self.assertIn("/static/dictation-worklet.js", source)
         self.assertNotIn("https://", source)
         self.assertIn("registerProcessor", read("static/dictation-worklet.js"))
-        app = read("static/app.js")
+        app = read("static/conversation.js")
         keys = app[app.index("function inputKeyDown") : app.index("function ask(text, source)")]
         for check in ("isComposing", "229", "shiftKey", "preventDefault", "repeat", "submitDraft"):
             self.assertIn(check, keys)

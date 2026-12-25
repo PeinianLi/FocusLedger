@@ -11,7 +11,7 @@ from focusledger.cli_support import (
     print_kv,
     resolve_workday_key,
 )
-from focusledger.db.connection import connect
+from focusledger.db.connection import db_session
 from focusledger.services import workday as wd
 
 
@@ -54,7 +54,7 @@ def register(subparsers) -> None:
 
 def _run(action) -> None:
     cfg = ensure_initialized()
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         try:
             session = action(conn, cfg)
         except wd.WorkdayError as exc:
@@ -80,7 +80,7 @@ def cmd_overtime(args: argparse.Namespace) -> None:
 
 def cmd_offwork(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         try:
             session = wd.end_workday(conn)
         except wd.WorkdayError as exc:
@@ -100,7 +100,7 @@ def cmd_offwork(args: argparse.Namespace) -> None:
 def cmd_status(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
     key = resolve_workday_key(args, cfg)
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         view = wd.describe(conn, cfg, key)
         pending = wd.pending_reviews(conn, key)
     if not view:
@@ -135,7 +135,7 @@ def cmd_status(args: argparse.Namespace) -> None:
 
 def cmd_list(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         sessions = wd.list_sessions(conn, args.limit)
         rows = []
         for session in sessions:
@@ -156,7 +156,7 @@ def cmd_list(args: argparse.Namespace) -> None:
 def _mark(args: argparse.Namespace, status: str) -> None:
     cfg = ensure_initialized()
     key = resolve_workday_key(args, cfg)
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         try:
             wd.mark_day(conn, cfg, key, status)
         except wd.WorkdayError as exc:

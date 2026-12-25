@@ -136,7 +136,7 @@ The [collector](focusledger/agent/runner.py) samples once per second by default.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/guide/sources-en-dark.svg">
-  <img src="docs/images/guide/sources-en-light.svg" width="100%" alt="Desktop activity goes to the ledger, mail statistics use per-account metadata, screenshots stay in the local viewer and bank CSV data is CLI-only.">
+  <img src="docs/images/guide/sources-en-light.svg" width="100%" alt="Desktop activity goes to the ledger, mail statistics use per-account metadata, screenshots support local viewing and optional on-device visual recaps and bank CSV data is CLI-only.">
 </picture>
 
 **Mail counts and message access have separate permissions.** Opening the dashboard does not sync mail. In **Mail**, allow manual access to classic Outlook for Windows, select **Add account** to give each signed-in store a local alias, choose a date range and select **Sync all**. You can also [import local mail exports](docs/PERSONAL_BENCH.md#import-without-classic-outlook). The overview reports partial coverage and shows a dash when it cannot confirm a zero count.
@@ -156,7 +156,7 @@ At 09:00:30, only display A switches from code to a chart. Display B still shows
 
 - **Enable and review.** On Windows, open **Sensors → Screenshots**, select all displays or the primary one and confirm. Use the tray viewer to inspect frames, run Windows OCR on one image or save a note. Restart older collector processes after upgrading.
 - **Defaults.** Check every 30 seconds, adjustable down to one second. Compare frames per display, scale the longest side to at most 1,600 pixels and prefer WebP. Local retention defaults to seven days or 2 GiB, whichever comes first. External archiving requires separate setup and scheduling.
-- **Privacy.** Windows DPAPI protects image content for the current user. Time and monitor metadata remain visible. Images stay out of model prompts, MCP and search. Other displays and notifications can contain sensitive text. Pause capture before handling private material. [Storage and deletion guide](docs/SCREENSHOTS.md) · [Capture code](focusledger/services/screenshots.py)
+- **Privacy.** Windows DPAPI protects image content for the current user. Time and monitor metadata remain visible. AI access is off by default. Enable **Permissions → Screenshots → Read-only AI screen review** to add up to 12 sampled frames to a day recap using a local vision model. Images stay out of MCP, search and exported reports. Other displays and notifications can contain sensitive text. Pause capture before handling private material. [Storage and deletion guide](docs/SCREENSHOTS.md) · [Capture code](focusledger/services/screenshots.py)
 
 ## Ask the analyst
 
@@ -172,7 +172,7 @@ python -m focusledger analyst ask "Which app took the most time today?" --trace
   <img src="docs/images/guide/analyst-en-light.svg" width="100%" alt="A local model requests a tool. Python reads the ledger and returns results. Answers have numeric checks and proposed activity edits need approval.">
 </picture>
 
-`--trace` shows [tool calls behind the answer](focusledger/services/analyst.py). For an app usage question, the model selects a query, Python totals the time and the analyst checks the answer for unsupported numbers. You can approve or decline a proposed absence or category change, then undo an approved edit. Raw samples stay intact.
+`--trace` shows [tool calls behind the answer](focusledger/services/harness/runtime.py). For an app usage question, the model selects a query, Python totals the time and the analyst checks the answer for unsupported numbers. You can approve or decline a proposed absence or category change, then undo an approved edit. Raw samples stay intact.
 
 The diagram shows the general activity path. The dashboard can answer common [Chinese weekly questions](focusledger/services/weekly.py) directly, including follow-ups, and flags missing days. For example, you can ask in Chinese what you did last week and then which games you played, even without Ollama.
 
@@ -246,6 +246,15 @@ On Windows, install the time-zone data used by the tests with `python -m pip ins
 python -m unittest discover -s tests
 python -m compileall focusledger tests
 ```
+
+For the complete Windows release check, use an activated project environment with Python 3.13, Git, Node.js and Edge. From the repository root, run
+
+```powershell
+python -m pip install -e ".[verify]"
+python scripts/verify.py --browser-channel msedge
+```
+
+The [verifier](scripts/verify.py) checks sources, runs the unit suite, exercises the dashboard in a fresh browser profile and installs a wheel in a temporary directory. Run one step with `--only static`, `--only unit`, `--only browser` or `--only wheel`. The [Windows workflow](.github/workflows/verify.yml) uses Playwright Chromium. Neither command publishes a release.
 
 After editing the [diagram source](docs/render_readme.py), run `python docs/render_readme.py` to regenerate both covers and all diagram variants. It uses only the Python standard library and never reads a personal ledger.
 

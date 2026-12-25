@@ -176,7 +176,8 @@ class Mail(Sensor):
 class Screenshots(Sensor):
     key = "screenshots"
     title = "屏幕截图"
-    description = "Windows · 分屏采样，按画面变化保存，仅限本机回看"
+    description = "Windows · 分屏采样，按画面变化保存，可单独授权本机 AI 回顾"
+    permissions = {"screen_review": False}
     actions = {"configure": None, "disable": None, "clear": None}
 
     def __init__(self, config, agent_status):

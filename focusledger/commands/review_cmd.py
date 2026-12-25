@@ -10,7 +10,7 @@ from focusledger.cli_support import (
     prompt_text,
     resolve_workday_key,
 )
-from focusledger.db.connection import connect
+from focusledger.db.connection import db_session
 from focusledger.services import review as review_service
 from focusledger.services import workday as wd
 from focusledger.services.deliverables import get_daily_note, save_daily_note
@@ -52,7 +52,7 @@ def cmd_write(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
     key = resolve_workday_key(args, cfg)
     print(f"Daily note for {key}. Press Enter to keep the existing answer.\n")
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         existing = get_daily_note(conn, key) or {}
         progress = prompt_text("What did you actually move forward today?") or str(
             existing.get("progress") or ""
@@ -71,7 +71,7 @@ def cmd_generate(args: argparse.Namespace) -> None:
     if args.no_llm:
         cfg = type(cfg)(**{**cfg.__dict__, "llm_enabled": False})
 
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         note = get_daily_note(conn, key)
         if not note:
             print("No daily note recorded for this day.")
@@ -95,7 +95,7 @@ def cmd_generate(args: argparse.Namespace) -> None:
 def cmd_show(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
     key = resolve_workday_key(args, cfg)
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         saved = review_service.get_review(conn, key)
     if not saved:
         raise SystemExit(f"No review saved for {key}. Run: focusledger review generate --date {key}")
@@ -104,7 +104,7 @@ def cmd_show(args: argparse.Namespace) -> None:
 
 def cmd_list(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         rows = review_service.list_reviews(conn, args.limit)
     if not rows:
         print("No reviews saved yet.")
@@ -120,7 +120,7 @@ def cmd_list(args: argparse.Namespace) -> None:
 def cmd_pending(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
     key = resolve_workday_key(args, cfg)
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         rows = wd.pending_reviews(conn, key)
     if not rows:
         print("No workdays are waiting for a review.")

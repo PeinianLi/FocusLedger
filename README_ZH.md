@@ -159,7 +159,7 @@ python -m focusledger tray --shortcut
 
 - **开启与回看**　在 Windows「感知器管理 → 屏幕截图」选择所有屏幕或仅主屏，确认后开启。从托盘回看，按需对单张图片运行 Windows 本机 OCR，也可手动保存笔记。升级后需重启旧采集进程。
 - **默认设置**　每 30 秒检查一次，可调到 1 秒。按屏比较变化，长边最多 1600 像素，优先用 WebP。默认本机最多保留 7 天或 2 GiB，先到哪个上限就按哪个清理。外置归档另行绑定和调度。
-- **隐私边界**　Windows 当前账户的 DPAPI 保护图片内容，时间、屏幕编号等元数据仍可见。截图不进入模型、MCP 或搜索。副屏和通知可能含敏感内容，处理私密资料前请暂停。[存储与删除说明](docs/SCREENSHOTS_ZH.md) · [采样源码](focusledger/services/screenshots.py)
+- **隐私边界**　Windows 当前账户的 DPAPI 保护图片内容，时间、屏幕编号等元数据仍可见。模型默认无权读取截图。在「权限管理 → 屏幕截图 → AI 只读看图」单独授权后，日回顾可由本机视觉模型按需分析最多 12 张截图。原图不进入 MCP、搜索或导出报告。副屏和通知可能含敏感内容，处理私密资料前请暂停。[存储与删除说明](docs/SCREENSHOTS_ZH.md) · [采样源码](focusledger/services/screenshots.py)
 
 ## 让本地模型解释数据
 
@@ -175,7 +175,7 @@ python -m focusledger analyst ask "我今天用得最久的应用是什么？" -
   <img src="docs/images/guide/analyst-zh-light.svg" width="100%" alt="本地模型选择工具，Python 查询并返回结果。程序检查回答中的数字，修改活动分类要先让用户批准。">
 </picture>
 
-`--trace` 展示[模型调用了哪些工具](focusledger/services/analyst.py)。比如查询应用用时，模型负责选择查询条件，Python 做加总并核对回答中的数字。对于缺少依据的数值，程序会标记出来。修改分类或标注离开时段需要你先批准，之后仍可撤销，原始采样保持不变。
+`--trace` 展示[模型调用了哪些工具](focusledger/services/harness/runtime.py)。比如查询应用用时，模型负责选择查询条件，Python 做加总并核对回答中的数字。对于缺少依据的数值，程序会标记出来。修改分类或标注离开时段需要你先批准，之后仍可撤销，原始采样保持不变。
 
 上图展示一般活动问答。看板里常见的[中文周回顾和追问](focusledger/services/weekly.py)由本机直接计算，缺记录的日期会单独列出。即使没有 Ollama，也能先试试开头那两个问题。
 
@@ -249,6 +249,15 @@ FocusLedger 当前在单台电脑运行。窄屏截图展示的是网页布局�
 python -m unittest discover -s tests
 python -m compileall focusledger tests
 ```
+
+在 Windows 上做完整发布前检查时，先激活项目环境，准备 Python 3.13、Git、Node.js 和 Edge，然后从仓库根目录运行
+
+```powershell
+python -m pip install -e ".[verify]"
+python scripts/verify.py --browser-channel msedge
+```
+
+[验证脚本](scripts/verify.py)依次检查源码、运行单元测试、在全新浏览器配置中操作临时看板，并在临时目录安装和验证 wheel。单跑某一项可以追加 `--only static`、`--only unit`、`--only browser` 或 `--only wheel`。[Windows 工作流](.github/workflows/verify.yml)使用 Playwright Chromium。检查过程不会发布版本。
 
 修改 [README 绘图脚本](docs/render_readme.py)后，运行 `python docs/render_readme.py` 即可重新生成中英文封面和深浅色架构图。脚本只依赖 Python 标准库，不读取个人账本。
 

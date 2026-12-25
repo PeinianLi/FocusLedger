@@ -246,6 +246,83 @@ class DaysAndAnalystTests(ServerTestCase):
         self.assertEqual(done["tool_calls"][0]["name"], "list_days")
         self.assertEqual(done["tool_calls"][0]["result"], {"tracked_days": 1})
 
+    def test_screen_review_needs_origin_and_consent_and_does_not_persist(self):
+        from focusledger.services import screen_review
+
+        def post_local(path, body):
+            req = urllib.request.Request(self.base_url + path, data=json.dumps(body).encode(),
+                                         headers={"Content-Type": "application/json", "Origin": self.base_url})
+            with urllib.request.urlopen(req, timeout=5) as response:
+                return json.load(response)
+
+        ask = "/api/analyst/ask"
+        url = "/api/sensors/screenshots/permission"
+        data = {"question": "结合截图，今天我具体做了些什么？", "screen_review": True}
+        self.assertEqual(self.post(ask, data)[0], 403)
+        self.assertEqual(self.wait_for(post_local(ask, data)["id"])["screen"]["notice"], screen_review.OFF)
+        post_local(url, {"name": "screen_review", "enabled": True})
+        with mock.patch.object(screen_review, "review", return_value={"summary": "synthetic visual hint"}) as run:
+            done = self.wait_for(post_local(ask, data)["id"])
+            self.assertEqual(done["screen"]["summary"], "synthetic visual hint")
+            self.assertNotIn("synthetic visual hint", done["answer"])
+            self.assertNotIn("synthetic visual hint", self.get("/api/analyst/conversation").read().decode())
+            self.assertFalse(done["proposals"])
+            self.wait_for(post_local(ask, {"question": "今天做了什么"})["id"])
+            run.assert_called_once()
+            post_local(url, {"name": "screen_review", "enabled": False})
+            self.assertNotIn("screen", self.server.analyst_jobs.get(done["id"]))
+
+    def test_day_recap_goes_through_dashboard_without_model_or_write_proposals(self):
+        with mock.patch.object(analyst_service, "analyze", side_effect=AssertionError("unexpected model call")):
+            status, job = self.post("/api/analyst/ask", {"question": "你能描述一下今天我干了些什么吗？",
+                                                         "model": "not-installed:9b"})
+            self.assertEqual(status, 202)
+            done = self.wait_for(job["id"])
+            self.assertEqual(done["status"], "done")
+            self.assertEqual(done["tool_mode"], "local")
+            self.assertEqual(done["proposals"], [])
+            self.assertNotIn("|", done["answer"])
+            self.assertIn("本机日回顾", done["model"])
+
+    def test_dashboard_selects_only_one_plan_per_request(self) -> None:
+        from focusledger.services import day_review, weekly
+
+        with (
+            mock.patch.object(day_review, "resolve", wraps=day_review.resolve) as daily,
+            mock.patch.object(weekly, "resolve", wraps=weekly.resolve) as week,
+            mock.patch.object(llm_service, "installed_models", side_effect=AssertionError("unexpected model")),
+        ):
+            status, job = self.post("/api/analyst/ask", {
+                "question": "今天我具体做了什么？", "model": "not-installed:9b", "resume": True,
+            })
+            self.assertEqual(status, 202, job)
+            self.assertEqual(self.wait_for(job["id"])["tool_mode"], "local")
+        daily.assert_called_once()
+        week.assert_called_once()
+        self.assertEqual(daily.call_args.args[2], week.call_args.args[2])
+
+    def test_model_validation_failure_leaves_no_conversation_or_running_job(self) -> None:
+        from contextlib import closing
+
+        with mock.patch.object(llm_service, "installed_models", side_effect=llm_service.LlmUnavailable("offline")):
+            status, _ = self.post("/api/analyst/ask", {"question": "hello", "model": "offline:9b"})
+        self.assertEqual(status, 503)
+        self.assertIsNone(self.server.analyst_jobs.active_page())
+        with closing(connect(self.config.database_path)) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM conversations").fetchone()[0], 0)
+
+    def test_failed_thread_start_does_not_leave_analyst_busy(self) -> None:
+        from focusledger.server.analyst_jobs import WorkerUnavailable
+
+        jobs = self.server.analyst_jobs
+        with mock.patch.object(threading.Thread, "start", side_effect=RuntimeError("worker unavailable")):
+            with self.assertRaises(WorkerUnavailable):
+                jobs.start("今天我干了什么？", None, None)
+        self.assertIsNone(jobs.active_page())
+        status, job = self.post("/api/analyst/ask", {"question": "今天我干了什么？"})
+        self.assertEqual(status, 202, job)
+        self.assertEqual(self.wait_for(job["id"])["status"], "done")
+
     def test_question_requests_are_validated(self) -> None:
         cases = [
             (b'{"question": "hi"}', "text/plain", 415),

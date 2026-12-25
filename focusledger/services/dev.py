@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from focusledger.db.connection import connect
+from focusledger.db.connection import db_session
 from focusledger.db.migrations import apply_migrations
 
 
@@ -17,7 +17,7 @@ def reset_database(database_path: Path) -> list[Path]:
             candidate.unlink()
             deleted.append(candidate)
 
-    with connect(database_path) as conn:
+    with db_session(database_path) as conn:
         apply_migrations(conn)
 
     return deleted

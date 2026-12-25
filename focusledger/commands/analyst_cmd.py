@@ -13,7 +13,7 @@ from pathlib import Path
 
 from focusledger.cli_support import ensure_initialized
 from focusledger.config import build_default_config, load_config, save_config
-from focusledger.db.connection import connect
+from focusledger.db.connection import connect, db_session
 from focusledger.db.migrations import apply_migrations
 from focusledger.services import analyst, bench, bench_retrieval, changes, conversations, memory
 from focusledger.services import llm as llm_service
@@ -319,7 +319,7 @@ def _confirm_and_apply(cfg, proposal: changes.Proposal, assume_yes: bool) -> Non
     if not approved:
         print("Not applied.")
         return
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         change = changes.apply(conn, cfg, proposal, source="cli")
     print(f"Applied as change {change['id']}. Undo with: focusledger analyst undo {change['id']}")
 
@@ -331,7 +331,7 @@ def _print_thinking(thought: str) -> None:
 
 def cmd_changes(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         rows = changes.list_changes(conn, limit=30)
     if not rows:
         print("No changes have been made on your behalf.")
@@ -343,7 +343,7 @@ def cmd_changes(args: argparse.Namespace) -> None:
 
 def cmd_undo(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         try:
             change = changes.undo(conn, cfg, args.change_id)
         except changes.ChangeError as exc:
@@ -368,7 +368,7 @@ def cmd_eval(args: argparse.Namespace) -> None:
         print(f"Q{index}: {question.text}")
     print()
     print(f"{'model':<22} {'q':>2}  mode    answered  right_tool  tools  fixes  ungrounded  seconds")
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         rows = analyst.run_eval(conn, cfg, models, questions, on_row=_print_row, **_options(args))
 
     print()
@@ -649,6 +649,6 @@ def cmd_tool(args: argparse.Namespace) -> None:
         arguments = json.loads(args.args)
     except ValueError as exc:
         raise SystemExit(f"error: --args is not valid JSON: {exc}")
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         output = analyst.run_tool(analyst.Ledger(conn, cfg), args.name, arguments)
     print(json.dumps(output, ensure_ascii=False, indent=2))

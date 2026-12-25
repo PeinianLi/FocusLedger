@@ -122,6 +122,20 @@ Ask “Which app took the most time today?” with `--trace`. Here is one possib
 3. `ungrounded_numbers` compares numbers in the draft with available sources. The loop can ask for a rewrite and flag remaining discrepancies. Matching a number to a source does not prove the explanation is correct.
 4. If you follow up with “Classify this app as gaming,” the model can propose `correct_category`. [`changes.apply`](../focusledger/services/changes.py) handles approval-backed writes. Undo uses the change log. `mark_absent` creates an annotation over the timeline. Neither operation rewrites raw events.
 
+### Where a question runs
+
+The [job scheduler](../focusledger/server/analyst_jobs.py) selects the date and route once. A mail question uses the mail reader. Daily and weekly reviews use local calculations. An eligible screenshot review checks its own permissions and requires a local visual model. Other questions enter the general analyst.
+
+| Responsibility | Implementation |
+|---|---|
+| Resolve the model protocol and validate tool-call syntax | [Protocol](../focusledger/services/harness/protocol.py) |
+| Limit model rounds and retries, deliver tool results | [Runtime](../focusledger/services/harness/runtime.py) |
+| Check the public tool list and reuse successful reads within one answer | [Dispatch](../focusledger/services/harness/dispatch.py) and [tool definitions](../focusledger/services/harness/tools.py) |
+| Check numerical evidence and describe pending approvals | [Grounding](../focusledger/services/harness/grounding.py) and [response](../focusledger/services/harness/response.py) |
+| Store final turns and curate memory from user statements | [Memory](../focusledger/services/harness/memory.py) |
+
+The live dashboard and offline HTML report load the same timeline, panels, answers and conversation scripts in [dependency order](../focusledger/services/report.py). Only the live page loads the workspace and dictation scripts. The [browser test](../tests/browser_smoke.py) checks both delivery modes with synthetic activity.
+
 ### Who can change what?
 
 | Path | Reads or produces | Write boundary |
@@ -264,7 +278,7 @@ Measured on 51 days of real data (RTX 5070 12 GB, Ollama 0.40, five built-in que
 
 ## Reproduce and inspect
 
-[`bench.py`](../focusledger/services/bench.py) builds a seeded synthetic ledger and grades cases. [Retrieval](../focusledger/services/bench_retrieval.py) isolates search quality and [brief cases](../focusledger/services/bench_context.py) test answers from supplied context. `analyst eval` is a separate workflow for human review. Use synthetic fixtures for a public demo.
+[`bench.py`](../focusledger/services/bench.py) preserves the public imports. The [dataset](../focusledger/services/evaluation/dataset.py), [case builders](../focusledger/services/evaluation/cases.py), [grader](../focusledger/services/evaluation/grading.py), [runner](../focusledger/services/evaluation/runner.py) and [report](../focusledger/services/evaluation/report.py) can be tested independently. [Retrieval](../focusledger/services/bench_retrieval.py) isolates search quality and [brief cases](../focusledger/services/bench_context.py) test answers from supplied context. `analyst eval` is a separate workflow for human review. Use synthetic fixtures for a public demo.
 
 | What to inspect | Tests |
 |---|---|

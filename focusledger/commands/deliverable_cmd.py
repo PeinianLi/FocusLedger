@@ -10,7 +10,7 @@ from focusledger.cli_support import (
     fmt,
     resolve_workday_key,
 )
-from focusledger.db.connection import connect
+from focusledger.db.connection import db_session
 from focusledger.services import deliverables as dl
 from focusledger.services.activity import list_attention_segments, list_timeline
 from focusledger.services.alerts import REASONS, label_distraction, list_distractions
@@ -74,7 +74,7 @@ def _resolve(conn, needle: str):
 
 def cmd_add(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         item = dl.add_deliverable(conn, args.title, args.priority, args.due_date, args.keywords)
     print(f"Added deliverable {str(item['id'])[:8]}  {item['title']}")
     if not args.keywords:
@@ -86,7 +86,7 @@ def cmd_list(args: argparse.Namespace) -> None:
     from focusledger.cli_support import parse_target_date
 
     day = parse_target_date(args)
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         items = dl.list_deliverables(conn, include_archived=args.all)
         segments = list_timeline(conn, day)
         classified = classify_segments(segments, load_rule_context(conn))
@@ -119,7 +119,7 @@ def cmd_list(args: argparse.Namespace) -> None:
 
 def cmd_done(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         item = _resolve(conn, args.deliverable)
         dl.update_deliverable(conn, str(item["id"]), status=dl.STATUS_DONE)
     print(f"Marked done: {item['title']}")
@@ -127,7 +127,7 @@ def cmd_done(args: argparse.Namespace) -> None:
 
 def cmd_archive(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         item = _resolve(conn, args.deliverable)
         dl.update_deliverable(conn, str(item["id"]), status=dl.STATUS_ARCHIVED)
     print(f"Archived: {item['title']}")
@@ -135,7 +135,7 @@ def cmd_archive(args: argparse.Namespace) -> None:
 
 def cmd_update(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         item = _resolve(conn, args.deliverable)
         updated = dl.update_deliverable(
             conn, str(item["id"]), title=args.title, priority=args.priority,
@@ -171,7 +171,7 @@ def _register_task(subparsers) -> None:
 
 def cmd_task_add(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         deliverable_id = None
         if args.deliverable:
             deliverable_id = str(_resolve(conn, args.deliverable)["id"])
@@ -181,7 +181,7 @@ def cmd_task_add(args: argparse.Namespace) -> None:
 
 def cmd_task_list(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         tasks = dl.list_tasks(conn, include_done=not args.open)
         titles = {str(d["id"]): str(d["title"]) for d in dl.list_deliverables(conn, True)}
     if not tasks:
@@ -197,7 +197,7 @@ def cmd_task_list(args: argparse.Namespace) -> None:
 
 def cmd_task_done(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         task = dl.find_task(conn, args.task)
         if not task:
             raise SystemExit(f"error: no task matching '{args.task}'")
@@ -207,7 +207,7 @@ def cmd_task_done(args: argparse.Namespace) -> None:
 
 def cmd_task_block(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         task = dl.find_task(conn, args.task)
         if not task:
             raise SystemExit(f"error: no task matching '{args.task}'")
@@ -237,7 +237,7 @@ def _register_distraction(subparsers) -> None:
 def cmd_distraction_list(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
     key = resolve_workday_key(args, cfg)
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         events = list_distractions(conn, key, unlabeled_only=args.unlabeled)
     if not events:
         print(f"No distraction alerts for {key}.")
@@ -255,7 +255,7 @@ def cmd_distraction_list(args: argparse.Namespace) -> None:
 
 def cmd_distraction_label(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         rows = [e for e in list_distractions(conn) if str(e["id"]).startswith(args.event)]
         if not rows:
             raise SystemExit(f"error: no distraction event starting with '{args.event}'")

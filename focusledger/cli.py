@@ -19,7 +19,7 @@ from focusledger.agent.runner import (
     run_agent,
 )
 from focusledger.config import AppConfig, config_path, ensure_config, save_config
-from focusledger.db.connection import connect
+from focusledger.db.connection import connect, db_session
 from focusledger.db.migrations import apply_migrations
 from focusledger.logging_config import configure_logging
 from focusledger.services.activity import (
@@ -220,7 +220,7 @@ def add_date_args(parser: argparse.ArgumentParser) -> None:
 def cmd_init(args: argparse.Namespace) -> None:
     cfg = ensure_config()
     configure_logging(cfg)
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         apply_migrations(conn)
     print(f"Initialized FocusLedger data directory: {cfg.data_dir}")
     print(f"Config: {config_path(cfg.data_dir)}")
@@ -292,7 +292,7 @@ def cmd_stop(args: argparse.Namespace) -> None:
 
 def cmd_status(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         heartbeat = latest_heartbeat(conn)
         pending = pending_archive_dates(conn, cfg.raw_retention_days)
     if pending:
@@ -328,7 +328,7 @@ def cmd_db_path(args: argparse.Namespace) -> None:
 def cmd_db_prune(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
     policy = AttentionPolicy.from_config(cfg)
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         result = apply_retention(
             conn,
             retention_days=cfg.raw_retention_days,
@@ -351,7 +351,7 @@ def cmd_db_compact(args: argparse.Namespace) -> None:
         print(f"Database: {cfg.database_path}")
         return
 
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         heartbeat = latest_heartbeat(conn)
         if heartbeat and heartbeat["status"] == "running":
             age_seconds = heartbeat_age_seconds(str(heartbeat["timestamp"]))
@@ -465,7 +465,7 @@ def cmd_config_set_attention_weights(args: argparse.Namespace) -> None:
 def cmd_timeline(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
     day = parse_target_date(args)
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         rows = list_timeline(conn, day)
     if not rows:
         print(f"No activity segments for {day}.")
@@ -486,7 +486,7 @@ def cmd_timeline(args: argparse.Namespace) -> None:
 def cmd_summary(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
     day = parse_target_date(args)
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         rows = summarize_by_app(conn, day)
     if not rows:
         print(f"No activity segments for {day}.")
@@ -503,7 +503,7 @@ def cmd_attention(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
     day = parse_target_date(args)
     policy = AttentionPolicy.from_config(cfg)
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         data = summarize_attention(
             conn,
             day,
@@ -692,7 +692,7 @@ def cmd_report(args: argparse.Namespace) -> None:
 
 def _export_report(cfg, day, output_path: Path) -> None:
     policy = AttentionPolicy.from_config(cfg)
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         data = build_report_data(conn, day, cfg.poll_interval_seconds, policy, cfg)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(render_report_html(data), encoding="utf-8")
@@ -704,7 +704,7 @@ def _export_report(cfg, day, output_path: Path) -> None:
 
 def cmd_privacy_redact_browser_titles(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         counts = redact_existing_private_browser_titles(conn)
     print("Redacted private/incognito browser window titles.")
     print(f"  raw_activity_events: {counts['raw_activity_events']}")

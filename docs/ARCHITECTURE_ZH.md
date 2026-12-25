@@ -122,6 +122,20 @@ flowchart TD
 3. `ungrounded_numbers` 对照已知资料核查草稿中的数字。缺少依据时，程序可要求模型重写，最后标出仍未找到来源的数字。数字有出处也不能保证模型对它的解释正确。
 4. 如果用户追问「把这个应用归类为游戏」，模型可提议 `correct_category`，经用户批准后才由 [`changes.apply`](../focusledger/services/changes.py) 写入。撤销依赖修改日志。另一个工具 `mark_absent` 给时间线叠加离开标注。两种操作都保留原始采样。
 
+### 一次提问会经过哪些模块
+
+[任务调度器](../focusledger/server/analyst_jobs.py)一次确定日期和处理路径。邮件交给邮件阅读器，日回顾和周回顾可直接由本机程序统计。符合条件的截图回顾会单独检查权限并使用本机视觉模型。其他问题进入通用分析器。
+
+| 职责 | 实现 |
+|---|---|
+| 选择模型协议并检查工具调用格式 | [协议解析](../focusledger/services/harness/protocol.py) |
+| 限制模型轮数与重试次数，回传工具结果 | [对话循环](../focusledger/services/harness/runtime.py) |
+| 检查公开工具范围，在单次回答中复用成功查询 | [调用调度](../focusledger/services/harness/dispatch.py)和[工具定义](../focusledger/services/harness/tools.py) |
+| 核对数字证据，说明待批准的变更 | [数字核对](../focusledger/services/harness/grounding.py)和[回答处理](../focusledger/services/harness/response.py) |
+| 保存最终对话，根据用户陈述整理记忆 | [记忆处理](../focusledger/services/harness/memory.py) |
+
+在线看板和离线 HTML 报告按[相同顺序](../focusledger/services/report.py)加载时间轴、详情面板、回答展示和对话脚本。工作区和语音脚本仅由在线页面加载。[浏览器测试](../tests/browser_smoke.py)使用合成活动验证两种页面。
+
 ### 谁能改什么
 
 | 入口 | 可以读取或生成 | 写入边界 |
@@ -264,7 +278,7 @@ python -m focusledger mcp log --limit 20 --json
 
 ## 复现与验证
 
-[`bench.py`](../focusledger/services/bench.py) 用固定种子生成合成账本并评分。[检索评测](../focusledger/services/bench_retrieval.py)单独测搜索质量，[简报评测](../focusledger/services/bench_context.py)测试仅凭给定上下文回答问题。`analyst eval` 则用于人工检查不同模型的回答。公开演示建议使用合成数据。
+[`bench.py`](../focusledger/services/bench.py) 保留了原有导入入口。[数据生成](../focusledger/services/evaluation/dataset.py)、[构造用例](../focusledger/services/evaluation/cases.py)、[规则判分](../focusledger/services/evaluation/grading.py)、[运行与回放](../focusledger/services/evaluation/runner.py)和[汇总报告](../focusledger/services/evaluation/report.py)可以分开验证。[检索评测](../focusledger/services/bench_retrieval.py)单独测搜索质量，[简报评测](../focusledger/services/bench_context.py)测试仅凭给定上下文回答问题。`analyst eval` 则用于人工检查不同模型的回答。公开演示建议使用合成数据。
 
 | 想核对的行为 | 对应测试 |
 |---|---|

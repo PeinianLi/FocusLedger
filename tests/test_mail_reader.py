@@ -14,7 +14,7 @@ from unittest.mock import patch, MagicMock
 from focusledger.config import build_default_config
 from focusledger.db.connection import connect
 from focusledger.db.migrations import apply_migrations
-from focusledger.server.app import AnalystJobs
+from focusledger.server.analyst_jobs import AnalystJobs
 from focusledger.services import mail_sensor, mail_reader as mr, settings, analyst, conversations
 
 
@@ -218,7 +218,8 @@ class MailReaderTests(unittest.TestCase):
 
     def test_analyst_jobs_and_expiry(self):
         self.allow()
-        jobs = AnalystJobs(self.cfg)
+        now = 0.0
+        jobs = AnalystJobs(self.cfg, clock=lambda: now)
 
         def ask(*args, **kwargs):
             job = jobs.start(*args, **kwargs)
@@ -243,6 +244,7 @@ class MailReaderTests(unittest.TestCase):
                 jobs.start(
                     "读第1封邮件", "test", None, mail_parent=first["id"], conversation_id="c_000000000000"
                 )
+            now = 10.0
             follow = ask(
                 "读第1封邮件",
                 "test",
@@ -252,7 +254,10 @@ class MailReaderTests(unittest.TestCase):
             )
             self.assertIn("North Gate", follow["excerpt"])
             self.assertFalse(conversations.recent_turns(self.db, first["conversation_id"], 10))
-            with patch("focusledger.server.app.time.time", return_value=time.time() + 610):
-                self.assertIsNone(jobs.get(first["id"]))
+            now = 599.0
+            self.assertIsNotNone(jobs.get(first["id"]))
+            now = 600.0
+            self.assertIsNone(jobs.get(first["id"]))
+            self.assertIsNotNone(jobs.get(follow["id"]))
             jobs.invalidate_mail()
             self.assertIsNone(jobs.get(follow["id"]))

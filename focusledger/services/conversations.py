@@ -113,6 +113,39 @@ def page_history(conn: Connection, conversation_id: str | None = None, *, before
             "before": turns[0]["id"] if len(rows) > PAGE_SIZE else None}
 
 
+def response_style(text: str) -> str | None:
+    """A format request is separate from an activity query or a persistent memory."""
+    q = re.sub(r"\s+", "", text.lower())
+    if re.search(r"(?:不想|不用|不要|别|不看|不需要|拒绝|不喜欢|去掉|太多|好多).{0,10}(?:表格|表哥|工具结果|列表|报表)|"
+                 r"(?:表格|表哥|工具结果).{0,6}(?:太多|不想看)|自然语言|说人话|像聊天|用大白话|通俗一点", q):
+        return "prose"
+    if re.search(r"表格|制表|列表展示|列个表", q):
+        return "table"
+    if re.search(r"\b(no tables?|without (?:a )?table|plain (?:english|language)|in prose)\b", text, re.I):
+        return "prose"
+    if re.search(r"\b(?:as|in|use|show|give me) (?:a )?table\b", text, re.I):
+        return "table"
+    return None
+
+
+def wants_prose(conn, conversation_id, question, history):
+    """Use only the user's latest style signal in this thread, never assistant text."""
+    style = response_style(question)
+    if style:
+        return style == "prose"
+    if conversation_id:
+        rows = conn.execute("SELECT question FROM conversation_turns WHERE conversation_id=? "
+                            "ORDER BY created_at DESC, rowid DESC LIMIT 64", (conversation_id,))
+        previous = (row[0] for row in rows)
+    else:
+        previous = (turn.get("question", "") for turn in reversed(history or []))
+    for message in previous:
+        style = response_style(message)
+        if style:
+            return style == "prose"
+    return False
+
+
 def recall_questions(conn: Connection, conversation_id: str, question: str, skip: int) -> list[dict]:
     """Look up explicitly referenced older user statements in this thread only.
 

@@ -94,6 +94,10 @@ class ClientTests(OverMcp):
         direct = analyst.run_tool(self.ledger, "day_summary", dict(day))
         with mcp_client.start_server(_Shared.folder, "full") as client:
             served = client.call_tool("day_summary", dict(day))
+        for block in direct["focus_blocks"]:
+            self.assertIn("app_minutes", block)
+            del block["app_minutes"]
+        self.assertTrue(all("app_minutes" not in b for b in served["focus_blocks"]))
         for key in ("date", "recorded_hours", "effective_hours", "categories", "top_apps", "focus_blocks"):
             self.assertEqual(served[key], direct[key], key)
         self.assertGreater(served["recorded_hours"], 0)

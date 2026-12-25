@@ -325,6 +325,10 @@ def _minutes_since_midnight(moment: datetime) -> float:
     return moment.hour * 60 + moment.minute + moment.second / 60 + moment.microsecond / 6e7
 
 
+# Same ordering as index.html. An offline report never loads live workspace or microphone code.
+REPORT_SCRIPTS = ("timeline.js", "panels.js", "answers.js", "conversation.js", "app.js")
+
+
 def render_report_html(data: dict[str, object]) -> str:
     """Inline the live UI and a data snapshot into one standalone HTML file.
 
@@ -334,7 +338,7 @@ def render_report_html(data: dict[str, object]) -> str:
     """
     static_root = Path(__file__).resolve().parent.parent / "server" / "static"
     css = (static_root / "app.css").read_text(encoding="utf-8")
-    app_js = (static_root / "app.js").read_text(encoding="utf-8")
+    app_js = "\n".join((static_root / name).read_text(encoding="utf-8") for name in REPORT_SCRIPTS)
     vendor = "\n".join(
         (static_root / "vendor" / name).read_text(encoding="utf-8")
         for name in ("react.production.min.js", "react-dom.production.min.js", "htm.umd.js")

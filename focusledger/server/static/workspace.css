@@ -36,6 +36,15 @@
   .analyst .analyst-compose textarea {font-size:16px}
   .compose-controls {gap:2px}
 }
+.screen-recap {border-left:3px solid var(--accent);padding:3px 14px 6px;margin:12px 0 18px;overflow-wrap:anywhere}
+.screen-recap-top {display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap;color:var(--accent)}
+.screen-recap p {margin:9px 0;line-height:1.72}
+.screen-recap small {font:12px/1.6 var(--sans);color:var(--ink-2)}
+.screen-recap details {margin:12px 0 5px}
+.screen-recap summary {font-size:13px;color:var(--accent);cursor:pointer}
+.screen-moment {display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:9px 0;font-size:14px}
+.screen-moment small {min-width:112px;font-variant-numeric:tabular-nums}
+.screen-moment span {flex:1 1 200px}
 .mail-shortcuts {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:15px 0 10px}
 .mail-shortcuts a {color:var(--accent);font-size:13px}
 .mail-shortcuts span,.mail-scope,.mail-item small {font:12px/1.65 var(--sans);color:var(--ink-2);overflow-wrap:anywhere}

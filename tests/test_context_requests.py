@@ -1,4 +1,4 @@
-"""Golden requests at the llm.chat boundary, recorded on c58d8f1."""
+"""Golden requests at the llm.chat boundary, including activity semantics and per-app overlap."""
 import argparse
 import hashlib
 import itertools
@@ -173,7 +173,7 @@ def record_fixture(path):
 
 
 class ContextRequestTests(unittest.TestCase):
-    def test_requests_match_c58d8f1(self):
+    def test_requests_match_recorded_contract(self):
         baseline = json.loads(FIXTURE.read_text(encoding="utf-8"))
         catalogue, scenarios = capture_requests()
         self.assertEqual(catalogue, baseline["cases"])

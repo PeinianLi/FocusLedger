@@ -154,6 +154,7 @@
     history:["查看本地邮箱记录","关闭后，首页、邮箱详情和看板同步都会停止访问邮件数据。"],
     control:["控制桌面采集","允许从看板暂停和恢复采集，不影响托盘和命令行。"],
     outlook:["手动访问经典版 Outlook","允许手动查找、绑定和同步。查信还需单独启用下方的 AI 只读权限。"],
+    screen_review:["AI 只读看图","在 AI 分析询问今天或昨天的活动时，允许选中的本机视觉模型读取最多 12 张缓存截图，可能包括副屏和私人信息。仅在本机推理，不调用工具。画面解读临时显示，不写入历史或记忆。"],
     analyst:["AI 只读查信","仅在明确询问邮件时查已绑定账号。允许本地模型读取标题、收发人及按需提取的正文片段。需要同时启用本地历史和手动访问。"]
   };
   function Toggle({sensor, name, run, busy}) {
@@ -199,7 +200,7 @@
       </div>
       ${interval<=5&&html`<p>每 ${interval} 秒检查一次。每块屏幕与上次保存的画面比较，静止时只更新时间。视频和游戏会更快用满容量。</p>`}
       ${s.archive_bound&&html`<p>已绑定外置归档。此处仅统计和清空本机缓存，外置副本单独保留。同步时按 365 天或 1 TB 清理，自动同步需另设计划任务。</p>`}
-      <p>图片用当前 Windows 账户加密保存。锁屏、空闲和识别出的敏感窗口会跳过，无法保证过滤所有敏感内容。可在托盘暂停采集或回看。截图不进入 AI、MCP 或报告。</p>
+      <p>图片用当前 Windows 账户加密保存。锁屏、空闲和识别出的敏感窗口会跳过，无法保证过滤所有敏感内容。可在托盘暂停采集或回看。默认不送入 AI。可在权限管理开启本机看图，截图不进入 MCP 或导出报告。</p>
       <div className="fl-actions"><button className="fl-btn primary" disabled=${busy||s.state==="unavailable"} onClick=${save}>${enabled?"应用设置":"开启本机截图"}</button>
         ${count>0&&html`<button className="fl-btn quiet" disabled=${busy} onClick=${()=>{if(window.confirm("停止截图并清空本机截图缓存？无法撤销，外置归档会保留。"))run(s.id,"clear",{confirm:"clear-screenshots"})}}>停止并清空截图</button>`}
       </div>
@@ -210,7 +211,7 @@
     const [duration,setDuration]=useState("15");
     return html`<div className="fl-stack">
       ${sensors.map(s=>html`<${Card} key=${s.id} title=${s.name} extra=${html`<${Status} state=${s.state}/>`}>
-        ${s.id==="screenshots" ? html`<${ScreenControl} key=${s.rev||0} sensor=${s} run=${run} busy=${busy}/>` : privacy ? Object.keys(s.permissions).map(name=>html`<${Toggle} key=${name} name=${name} sensor=${s} run=${run} busy=${busy}/>`)
+        ${s.id==="screenshots" && !privacy ? html`<${ScreenControl} key=${s.rev||0} sensor=${s} run=${run} busy=${busy}/>` : privacy ? Object.keys(s.permissions).map(name=>html`<${Toggle} key=${name} name=${name} sensor=${s} run=${run} busy=${busy}/>`)
         : html`<div className="fl-lineitem"><div><b>${s.description}</b>
           <p>${s.id==="activity"?"最后心跳 "+(s.heartbeat?stamp(s.heartbeat):"暂无")+" · 每 "+s.interval+" 秒采样"+(s.pause_until?" · "+(s.pause_until==="forever"?"暂停至手动恢复":"暂停至 "+stamp(s.pause_until)):""):
            s.id==="mail"?"统计只保存收发元数据。AI 查信按单独授权临时读取内容。":""}</p></div>
@@ -442,7 +443,7 @@
         ${notice && html`<div role="status" className=${"fl-message"+(notice.warn?" issue":"")}>${notice.message}
         <button className="fl-btn quiet" aria-label="关闭提示" onClick=${()=>notify(null)}><${Icon} name="close" size=${15}/></button></div>`}
         ${tips}
-        ${legacy ? html`<${Activity} key=${route} analyst=${route==="analyst"} draft=${draft} onDraft=${setDraft}/>` :
+        ${legacy ? html`<${Activity} key=${route} analyst=${route==="analyst"} screenAllowed=${!!sensors.find(s=>s.id==="screenshots" && s.enabled && s.permissions.screen_review)} draft=${draft} onDraft=${setDraft}/>` :
           !catalog.data ? loading :
           route==="overview"?html`<${Overview} sensors=${sensors}/>` :
           route==="mail"?(mail?html`<${Mail} ...${shared} sensor=${mail}/>`:loading):

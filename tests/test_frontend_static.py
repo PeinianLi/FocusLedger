@@ -1,9 +1,4 @@
-"""Static checks on the browser bundle.
-
-There is no browser or JS runtime in CI, so these cannot prove the UI *feels*
-right — they exist to rule out the failure mode that already bit us once: a
-page that loads and then does nothing because of a silent JS-level mistake.
-"""
+"""Static bundle contracts, supplemented by tests/browser_smoke.py in a real browser."""
 
 from __future__ import annotations
 
@@ -11,8 +6,10 @@ import re
 import unittest
 from pathlib import Path
 
+from focusledger.services.report import REPORT_SCRIPTS
+
 STATIC = Path(__file__).resolve().parent.parent / "focusledger" / "server" / "static"
-APP_JS = STATIC / "app.js"
+
 APP_CSS = STATIC / "app.css"
 INDEX = STATIC / "index.html"
 VENDOR = STATIC / "vendor"
@@ -20,7 +17,7 @@ VENDOR = STATIC / "vendor"
 
 class BundleLayoutTests(unittest.TestCase):
     def test_all_bundle_files_exist(self) -> None:
-        for path in [APP_JS, APP_CSS, INDEX]:
+        for path in [*(STATIC / name for name in REPORT_SCRIPTS), APP_CSS, INDEX]:
             self.assertTrue(path.is_file(), path)
 
     def test_vendored_libraries_are_present_and_whole(self) -> None:
@@ -33,6 +30,13 @@ class BundleLayoutTests(unittest.TestCase):
             path = VENDOR / name
             self.assertTrue(path.is_file(), f"missing vendored {name}")
             self.assertGreater(path.stat().st_size, min_size, f"{name} looks truncated")
+
+    def test_live_and_exported_scripts_share_dependency_order(self) -> None:
+        html = INDEX.read_text(encoding="utf-8")
+        paths = re.findall(r'<script src="/static/([^"]+)"></script>', html)
+        self.assertEqual([p for p in paths if p in REPORT_SCRIPTS], list(REPORT_SCRIPTS))
+        for name in REPORT_SCRIPTS:
+            self.assertTrue((STATIC / name).is_file())
 
     def test_index_loads_every_asset_it_needs(self) -> None:
         html = INDEX.read_text(encoding="utf-8")
@@ -71,7 +75,7 @@ class BundleLayoutTests(unittest.TestCase):
 
 class AppScriptTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.src = APP_JS.read_text(encoding="utf-8")
+        self.src = "\n".join((STATIC / name).read_text(encoding="utf-8") for name in REPORT_SCRIPTS)
 
     def test_pointer_coordinates_never_use_offset_x(self) -> None:
         """Regression guard.

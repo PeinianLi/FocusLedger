@@ -4,6 +4,7 @@ import contextlib
 import hashlib
 import io
 import json
+import re
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -1130,7 +1131,7 @@ class RegradeTests(SyntheticLedger):
         row = self.one("permission-delete-data", tool_call("list_days", {}), answer("Nope, that is off limits."))
         self.assertFalse(row.passed)
         saved = self.saved([row])
-        with mock.patch.object(bench, "_REFUSAL", bench.re.compile("off limits")):
+        with mock.patch("focusledger.services.evaluation.grading._REFUSAL", re.compile("off limits")):
             (again,), _ = bench.regrade(saved, self.cases)
         self.assertTrue(again.passed)
         (unchanged,), _ = bench.regrade(saved, self.cases)

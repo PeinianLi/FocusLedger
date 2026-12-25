@@ -18,8 +18,16 @@ python -m focusledger.services.screen_viewer
 - The default interval is 30 seconds. Options are 1, 5, 15, 30, 60 or 120 seconds. Capture and encoding count toward the interval. Slow cycles skip missed frames. The desktop collector's own interval can also limit sampling.
 - Each display is compared to its last saved image using tiles of 16 × 16 pixels in a preview at most 640 pixels on its longest side. A static screen updates only the last observation time. Small changes can accumulate for five minutes. Large changes or edits across several tiles can trigger an earlier save. Sampling resumes with a new baseline after a privacy skip, a long gap or eviction. Short-lived details may be missed. An observation time does not measure how long you looked at a screen.
 - Saved frames keep their aspect ratio and fit within 1,600 pixels on the longest side. Encoding prefers WebP quality 80 and falls back to JPEG quality 76. The viewer also handles older images. Windows DPAPI protects image bytes in `<data_dir>/screenshots/frames.sqlite3`. The data directory normally lives under `%LOCALAPPDATA%\FocusLedger`. Times, positions, dimensions, display IDs, sizes and settings remain visible. Other programs running as the same Windows user may decrypt images. A different account may be unable to open them.
-- Images stay out of model prompts, MCP, search, mail, HTML reports and automatic uploads. The dashboard exposes controls and status. Keep the screenshot folder out of shared backups and cloud drives.
+- Model access is off by default. The optional on-device review below can use local frames. Images stay out of MCP, search, mail, HTML reports and automatic uploads. The dashboard has no raw image endpoint. Keep the screenshot folder out of shared backups and cloud drives.
 - Capture skips pauses, lock screens, screen savers, recognized private windows and password managers, and idle periods of at least three minutes or a shorter configured threshold. Title checks can miss sensitive content. **Pause capture before working with passwords, payments or confidential material.** Other displays and notifications can be visible too.
+
+## Read-only screen reviews
+
+Enable capture and grant **Permissions → Screenshots → Read-only AI screen review** separately. Choose an installed local Ollama model with vision support such as `qwen3.5:9b` and use the visual recap shortcut in **AI Analysis**. The dashboard recognizes Chinese requests for today, yesterday, a daypart or a time range. The privacy switch revokes access without deleting captures.
+
+The dashboard selects at most 12 cached frames from occupied five-minute intervals across displays. It skips marked absences and never queries the external archive. A separate local request receives downscaled images and fixed instructions with no tools. Another request combines observations by time of day. Expand the evidence to check each timestamp and display. Samples may miss short tasks, show private information or be misread. A visible window cannot establish attention, completion or duration.
+
+Visual interpretations are temporary. They disappear on reload or after about ten minutes. Only the question and ordinary activity recap or a placeholder enter conversation history. No images or interpretations enter long-term memory, MCP or exports. Missing frames or a model without vision support produce a notice with no cloud fallback.
 
 ## Storage and deletion
 

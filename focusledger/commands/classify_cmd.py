@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 
 from focusledger.cli_support import add_date_args, ensure_initialized, fmt, parse_target_date
-from focusledger.db.connection import connect
+from focusledger.db.connection import db_session
 from focusledger.services.activity import list_timeline
 from focusledger.services import llm as llm_service
 from focusledger.services.classify import (
@@ -73,7 +73,7 @@ def register(subparsers) -> None:
 def _classified_for(args: argparse.Namespace):
     cfg = ensure_initialized()
     day = parse_target_date(args)
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         segments = list_timeline(conn, day)
         context = load_rule_context(conn)
     return day, classify_segments(segments, context)
@@ -133,7 +133,7 @@ def cmd_unknown(args: argparse.Namespace) -> None:
 
 def cmd_correct(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         add_correction(conn, cfg.device_id, args.scope, args.pattern, args.category)
     print(f"{args.scope} '{args.pattern}' will now classify as {args.category}.")
     print("This re-labels past days too, since classification is derived at query time.")
@@ -141,14 +141,14 @@ def cmd_correct(args: argparse.Namespace) -> None:
 
 def cmd_uncorrect(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         removed = remove_correction(conn, args.scope, args.pattern)
     print("Removed." if removed else "No such correction.")
 
 
 def cmd_corrections(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         rows = list_corrections(conn)
     if not rows:
         print("No manual corrections yet.")
@@ -171,7 +171,7 @@ def cmd_auto(args: argparse.Namespace) -> None:
         return
 
     print(f"Asking the local model to label {len(targets)} unknown item(s)...")
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         try:
             labels = label_unknowns_with_llm(conn, cfg, targets, apply=not args.dry_run)
         except llm_service.LlmUnavailable as exc:
@@ -196,7 +196,7 @@ def cmd_auto(args: argparse.Namespace) -> None:
 
 def cmd_rules(args: argparse.Namespace) -> None:
     cfg = ensure_initialized()
-    with connect(cfg.database_path) as conn:
+    with db_session(cfg.database_path) as conn:
         rows = list_rules(conn)
     if not rows:
         print("No learned rules yet.  Try: focusledger classify auto --today")

@@ -20,6 +20,7 @@ dependencies = [
 
 [project.optional-dependencies]
 voice = ["sherpa-onnx==1.13.8"]
+verify = ["playwright==1.55.0", "ruff==0.12.0", "setuptools>=69", "wheel"]
 
 [project.scripts]
 focusledger = "focusledger.cli:main"
