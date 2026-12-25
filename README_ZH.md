@@ -259,6 +259,10 @@ python scripts/verify.py --browser-channel msedge
 
 [验证脚本](scripts/verify.py)依次检查源码、运行单元测试、在全新浏览器配置中操作临时看板，并在临时目录安装和验证 wheel。单跑某一项可以追加 `--only static`、`--only unit`、`--only browser` 或 `--only wheel`。[Windows 工作流](.github/workflows/verify.yml)使用 Playwright Chromium。检查过程不会发布版本。
 
+要试验信息源遮蔽，先运行 `python -m scripts.event_demo`，再运行 `python -m scripts.event_demo --mask assistant`。演示只用合成数据，详见[离线事件重建](docs/OBSERVATIONS_ZH.md#离线事件重建)。
+
+用本地模型处理指定记录的步骤见[在本机提取事件节点](docs/OBSERVATIONS_ZH.md#在本机提取事件节点)。
+
 修改 [README 绘图脚本](docs/render_readme.py)后，运行 `python docs/render_readme.py` 即可重新生成中英文封面和深浅色架构图。脚本只依赖 Python 标准库，不读取个人账本。
 
 用 [预览生成器](docs/preview/README_ZH.md) 可以把中英文 README 和七份配套指南打包成一个离线网页。切换语言时会留在当前章节。

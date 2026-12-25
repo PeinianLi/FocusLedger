@@ -256,6 +256,10 @@ python scripts/verify.py --browser-channel msedge
 
 The [verifier](scripts/verify.py) checks sources, runs the unit suite, exercises the dashboard in a fresh browser profile and installs a wheel in a temporary directory. Run one step with `--only static`, `--only unit`, `--only browser` or `--only wheel`. The [Windows workflow](.github/workflows/verify.yml) uses Playwright Chromium. Neither command publishes a release.
 
+To explore source masking without a model or personal data, run `python -m scripts.event_demo`, then `python -m scripts.event_demo --mask assistant`. See the [event interface](docs/OBSERVATIONS.md#reconstruct-events-offline) for the limits of this example.
+
+For a local model run on selected records, see [Extract event nodes locally](docs/OBSERVATIONS.md#extract-event-nodes-locally).
+
 After editing the [diagram source](docs/render_readme.py), run `python docs/render_readme.py` to regenerate both covers and all diagram variants. It uses only the Python standard library and never reads a personal ledger.
 
 The [preview builder](docs/preview/README.md) bundles both READMEs and seven guide pairs into one offline page. Changing languages keeps your place in the current section.

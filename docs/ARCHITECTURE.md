@@ -136,6 +136,8 @@ The [job scheduler](../focusledger/server/analyst_jobs.py) selects the date and 
 
 The live dashboard and offline HTML report load the same timeline, panels, answers and conversation scripts in [dependency order](../focusledger/services/report.py). Only the live page loads the workspace and dictation scripts. The [browser test](../tests/browser_smoke.py) checks both delivery modes with synthetic activity.
 
+The [event interface](OBSERVATIONS.md#reconstruct-events-offline) runs separately from the live analyst and has no automatic memory writes.
+
 ### Who can change what?
 
 | Path | Reads or produces | Write boundary |

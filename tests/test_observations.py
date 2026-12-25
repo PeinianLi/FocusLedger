@@ -40,6 +40,14 @@ class StreamsTest(unittest.TestCase):
         self.assertEqual(len(data),1)
         self.assertEqual((data[0]['currency'],data[0]['amount']),('CNY','-2000'))
         self.assertNotIn('at',data[0])
+        from focusledger.services.events import Stream
+        from focusledger.services.timeline_events import timeline_observations
+
+        selected = {Stream("bank", "checking")}
+        authorized = m.show(self.root, self.day, bank=["checking", "other"])
+        (record,) = timeline_observations(authorized, allowed=selected)
+        self.assertEqual(record.when, self.day)
+        self.assertEqual(dict(record.fields), {"amount": "-2000", "currency": "CNY"})
         self.assertEqual(m.forget_bank(self.root,'checking'),1)
         self.assertEqual(len(m.show(self.root,self.day,bank=['other'])['day_only']),1)
 

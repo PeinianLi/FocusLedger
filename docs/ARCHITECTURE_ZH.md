@@ -136,6 +136,8 @@ flowchart TD
 
 在线看板和离线 HTML 报告按[相同顺序](../focusledger/services/report.py)加载时间轴、详情面板、回答展示和对话脚本。工作区和语音脚本仅由在线页面加载。[浏览器测试](../tests/browser_smoke.py)使用合成活动验证两种页面。
 
+[事件重建接口](OBSERVATIONS_ZH.md#离线事件重建)与在线分析器分开运行，不会自动写入长期记忆。
+
 ### 谁能改什么
 
 | 入口 | 可以读取或生成 | 写入边界 |
